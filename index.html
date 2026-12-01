@@ -1,1 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prayer Times and Qibla Dashboard</title>
+<meta name="description" content="Daily prayer times, Qibla compass, upcoming Islamic events and a personal prayer tracker.">
+<meta name="theme-color" content="#0d1030">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prayer Times">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <img class="logo" src="icons/icon-192.png" width="48" height="48" alt="">
+      <div>
+        <h1>Prayer Times and Qibla</h1>
+        <p id="dates" class="muted">Loading dates…</p>
+      </div>
+    </div>
+    <button type="button" id="install" class="ghost small" hidden>Install as app</button>
+    <p id="iosHint" class="muted small-note" hidden>To install on iPhone: tap Share, then Add to Home Screen.</p>
+  </header>
 
+  <nav class="menu" aria-label="Main menu">
+    <a href="#home" data-v="home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Home</span></a>
+    <a href="#dashboard" data-v="dashboard"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>My Dashboard</span></a>
+  </nav>
+  <p id="status" class="muted" role="status"></p>
+
+  <!-- HOME: prayer times, Qibla, upcoming events -->
+  <div id="view-home" class="view">
+    <details class="finder" id="finder" open>
+      <summary>Change city, method or location</summary>
+    <form id="search" class="search">
+      <label>City <input id="city" value="Karachi" required></label>
+      <label>Country <input id="country" value="Pakistan" required></label>
+      <label>Method
+        <select id="method">
+          <option value="1">Karachi (Univ. of Islamic Sciences)</option>
+          <option value="10">Qatar</option>
+          <option value="4">Umm Al-Qura (Makkah)</option>
+          <option value="3">Muslim World League</option>
+          <option value="2">ISNA (North America)</option>
+          <option value="5">Egyptian</option>
+        </select>
+      </label>
+      <label>Asr
+        <select id="school">
+          <option value="1">Hanafi</option>
+          <option value="0">Shafi, Maliki, Hanbali</option>
+        </select>
+      </label>
+      <button type="submit">Show times</button>
+      <button type="button" id="geo" class="ghost">Use my location</button>
+    </form>
+    </details>
+
+    <main class="grid">
+      <section class="times">
+        <div class="next">
+          <div class="ringwrap">
+            <svg class="ring" viewBox="0 0 220 220" aria-hidden="true"><circle class="rb" cx="110" cy="110" r="96"/><circle class="rp" id="ringP" cx="110" cy="110" r="96"/></svg>
+            <div class="ringin"><div class="ar" id="nextAr">–</div><div class="count" id="count">--:--:--</div></div>
+          </div>
+          <div id="nextName" class="nextname">Next prayer</div>
+        </div>
+        <ul id="list"></ul>
+        <button type="button" id="fmt" class="ghost small">Switch to 12-hour clock</button>
+      </section>
+
+      <section class="qibla">
+        <svg id="compass" viewBox="0 0 240 240" role="img" aria-label="Qibla compass">
+          <path d="M120 2 l8 14 h-16z" fill="#ffc857"/>
+          <g id="dial">
+            <circle cx="120" cy="124" r="100" fill="#151a44" stroke="#262c66" stroke-width="2"/>
+            <g id="ticks"></g>
+            <text x="120" y="48" text-anchor="middle" fill="#9aa2d6" font-size="14" font-family="Sora">N</text>
+            <g id="needle">
+              <rect x="115" y="27" width="10" height="10" rx="1.5" fill="#0d1030" stroke="#ffc857" stroke-width="2"/>
+              <path d="M120 124 L112 124 L120 40 L128 124Z" fill="#ffc857"/>
+              <path d="M120 124 L112 124 L120 170 L128 124Z" fill="#262c66"/>
+              <circle cx="120" cy="124" r="6" fill="#0d1030" stroke="#ffc857" stroke-width="2"/>
+            </g>
+          </g>
+        </svg>
+        <p id="lock" class="lock" aria-live="polite"></p>
+        <p class="angle"><span id="deg">--</span>° from north to the Kaaba</p>
+        <button type="button" id="sensor" class="ghost small">Use phone compass</button>
+        <p class="muted small-note" id="hint">On a laptop the needle shows the fixed bearing from north. On a phone, tap the button and hold it flat.</p>
+      </section>
+
+      <section class="events">
+        <h2>Upcoming Islamic events</h2>
+        <label class="datepick">Moon sighting adjustment
+          <select id="hijriAdj">
+            <option value="0">None (Saudi Umm al-Qura calendar)</option>
+            <option value="1">+1 day (if your country starts a day later)</option>
+            <option value="-1">-1 day</option>
+          </select>
+        </label>
+        <div id="evBody"></div>
+        <p class="muted small-note">Dates follow the Umm al-Qura calendar. The real date depends on moon sighting in your country and can differ by a day, so confirm Ramadan and Eid with your local announcement.</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- MY DASHBOARD: the user's own tracking data -->
+  <div id="view-dashboard" class="view" hidden>
+    <h2 class="viewtitle">My Dashboard</h2>
+    <p class="muted">Your own prayer tracking. It is saved on this device only.</p>
+    <main class="grid">
+      <section class="track dash">
+        <h2>Overview</h2>
+        <div id="dashBody"></div>
+      </section>
+
+      <section class="track">
+        <h2>Prayer tracker</h2>
+        <p id="trackSummary" class="muted">Tick each prayer after you pray.</p>
+        <label class="datepick">Marking prayers for <input type="date" id="trackDate"></label>
+        <div id="checks" class="checks"></div>
+        <div id="week" class="week"></div>
+        <div class="actions">
+          <button type="button" id="dlCsv" class="ghost small">Download log (.csv)</button>
+          <button type="button" id="dlTxt" class="ghost small">Download notes (.txt)</button>
+        </div>
+        <p class="muted small-note">Saved in this browser only. Download a file now and then as a backup.</p>
+      </section>
+
+      <section id="report" class="report">
+        <h2>Monthly report</h2>
+        <label class="datepick no-print">Month <input type="month" id="repMonth"></label>
+        <div id="repBody"></div>
+        <div class="actions no-print"><button type="button" id="printRep" class="small">Print or save as PDF</button></div>
+      </section>
+    </main>
+  </div>
+</div>
+<script src="script.js"></script>
+<script src="support.js"></script>
+</body>
+</html>
