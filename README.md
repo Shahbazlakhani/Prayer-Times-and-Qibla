@@ -2,7 +2,7 @@
 
 Daily prayer times for any city, a live countdown to the next prayer, and a Qibla compass.
 
-**Live demo:** https://shahbazlakhani.github.io/prayer-qibla-dashboard/
+**Live demo:** https://shahbazlakhani.github.io/Prayer-Times-and-Qibla/
 
 ![Screenshot](screenshots/preview.png)
 

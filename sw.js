@@ -1,6 +1,6 @@
 // Bump CACHE (v1 -> v2) whenever you upload new versions of the files.
-const CACHE = "pq-v3";
-const SHELL = ["./", "index.html", "style.css", "script.js", "support.js", "manifest.json", "icons/icon-192.png", "icons/icon-512.png"];
+const CACHE = "pq-v4";
+const SHELL = ["./", "index.html", "style.css", "script.js", "support.js", "manifest.json", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
