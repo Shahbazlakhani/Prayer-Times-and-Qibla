@@ -4,7 +4,6 @@ Daily prayer times for any city, a live countdown to the next prayer, and a Qibl
 
 **Live demo:** https://shahbazlakhani.github.io/Prayer-Times-and-Qibla/
 
-![Screenshot](screenshots/preview.png)
 
 ## Features
 - Finds your location automatically (or type any city), picks the calculation method for your country, supports Hanafi, Shafi, Ahl-e-Hadith and Shia timings, works worldwide
