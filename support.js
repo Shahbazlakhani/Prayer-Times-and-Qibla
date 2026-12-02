@@ -2,7 +2,7 @@
    <script src="support.js"></script> before </body>.
    Put YOUR WhatsApp number below: country code first, digits only
    (no + sign, no spaces). Example for Pakistan: "923001234567" */
-const SUPPORT_WHATSAPP = "92XXXXXXXXXX";
+const SUPPORT_WHATSAPP = "923322836022";
 const SUPPORT_MESSAGE = "Assalamu alaikum, I would like to support your Prayer Times app. Please share the details.";
 (function () {
   const css = ".support{max-width:1000px;margin:40px auto 0;padding:20px 14px;border-top:1px solid rgba(127,127,127,.35);text-align:center;font:inherit}" +
