@@ -7,6 +7,7 @@ Daily prayer times for any city, a live countdown to the next prayer, and a Qibl
 ![Screenshot](screenshots/preview.png)
 
 ## Features
+- Finds your location automatically (or type any city), picks the calculation method for your country, supports Hanafi, Shafi, Ahl-e-Hadith and Shia timings, works worldwide
 - Fajr, Sunrise, Dhuhr, Asr, Maghrib and Isha for any city, or by your location
 - Countdown to the next prayer in the city's own time zone
 - Hijri and Gregorian date
@@ -17,7 +18,8 @@ Daily prayer times for any city, a live countdown to the next prayer, and a Qibl
 - Prayer tracker: tick each prayer daily, see a 7-day view and streak, download the log as .csv or .txt
 - Tracking dashboard: today, streak, 30-day completion, best streak, a 30-day heatmap and per-prayer bars
 - Mark any past day too, and get a monthly report (totals, streak, most missed prayer) you can print or save as PDF
-- "Support us" footer (edit `support.js` with your own account details)
+- "Support us" button that opens WhatsApp (edit `support.js` with your number)
+- Prayer alerts (chime and notification while the app is open), Ramadan mode (Sehri and Iftar countdown), Qaza counter, fasting tracker, backup and restore
 - Installable as a mobile app (PWA) that opens full screen and works offline with the last loaded times
 - Responsive layout for phones, tablets and desktop
 - Qibla bearing calculated from the Kaaba coordinates, with a live phone compass

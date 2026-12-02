@@ -1,9 +1,9 @@
 // Bump CACHE (v1 -> v2) whenever you upload new versions of the files.
-const CACHE = "pq-v4";
-const SHELL = ["./", "index.html", "style.css", "script.js", "support.js", "manifest.json", "icon-192.png", "icon-512.png"];
+const CACHE = "pq-v10";
+const SHELL = ["./", "index.html", "style.css", "script.js", "support.js", "manifest.json", "icon-192.png", "icon-512.png", "sync.js", "merge.js", "firebase-config.js"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))));
   self.skipWaiting();
 });
 self.addEventListener("activate", e => {

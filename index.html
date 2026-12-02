@@ -5,29 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Prayer Times and Qibla Dashboard</title>
 <meta name="description" content="Daily prayer times, Qibla compass, upcoming Islamic events and a personal prayer tracker.">
-<meta name="theme-color" content="#0d1030">
+<meta name="theme-color" content="#f4efe6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101a16" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Prayer Times">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=DM+Sans:wght@400;500;700&family=Fraunces:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="wrap">
-  <header>
+  <header class="top">
     <div class="brand">
-      <svg class="logo" width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#0d1030"/><circle cx="24" cy="24" r="14" fill="#151a44" stroke="#f5c451" stroke-width="2.5"/><polygon points="28.65,14.03 24.65,27.34 21.03,25.64" fill="#f5c451"/><circle cx="24" cy="24" r="1.7" fill="#0d1030" stroke="#f5c451" stroke-width="1"/></svg>
-      <div>
-        <h1>Prayer Times and Qibla</h1>
-        <p id="dates" class="muted">Loading dates…</p>
-      </div>
+      <svg class="logo" width="36" height="36" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#1f6b52"/><circle cx="24" cy="24" r="14" fill="none" stroke="#f4efe6" stroke-width="2.5"/><polygon points="28.65,14.03 24.65,27.34 21.03,25.64" fill="#f0b35c"/><circle cx="24" cy="24" r="1.8" fill="#f4efe6"/></svg>
+      <h1>Prayer Times</h1>
     </div>
-    <button type="button" id="install" class="ghost small" hidden>Install as app</button>
-    <p id="iosHint" class="muted small-note" hidden>To install on iPhone: tap Share, then Add to Home Screen.</p>
+    <button type="button" id="locBtn" class="locbtn" aria-expanded="false" aria-controls="finder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="place">Finding location…</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   </header>
+  <div class="datebar">
+    <span id="dateG">Loading…</span>
+    <span id="dateH"></span>
+  </div>
+  <aside id="installCard" class="installcard" hidden>
+    <p id="installText">Add this app to your home screen.</p>
+    <div class="actions">
+      <button type="button" id="install" class="small" hidden>Install app</button>
+      <button type="button" id="installNo" class="ghost small">Not now</button>
+    </div>
+  </aside>
 
   <nav class="menu" aria-label="Main menu">
     <a href="#home" data-v="home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Home</span></a>
@@ -37,31 +45,23 @@
 
   <!-- HOME: prayer times, Qibla, upcoming events -->
   <div id="view-home" class="view">
-    <details class="finder" id="finder" open>
-      <summary>Change city, method or location</summary>
-    <form id="search" class="search">
-      <label>City <input id="city" value="Karachi" required></label>
-      <label>Country <input id="country" value="Pakistan" required></label>
-      <label>Method
-        <select id="method">
-          <option value="1">Karachi (Univ. of Islamic Sciences)</option>
-          <option value="10">Qatar</option>
-          <option value="4">Umm Al-Qura (Makkah)</option>
-          <option value="3">Muslim World League</option>
-          <option value="2">ISNA (North America)</option>
-          <option value="5">Egyptian</option>
-        </select>
-      </label>
-      <label>Asr
-        <select id="school">
-          <option value="1">Hanafi</option>
-          <option value="0">Shafi, Maliki, Hanbali</option>
-        </select>
-      </label>
-      <button type="submit">Show times</button>
-      <button type="button" id="geo" class="ghost">Use my location</button>
-    </form>
-    </details>
+    <section class="finder" id="finder" hidden>
+      <form id="search" class="search">
+        <label>City <input id="city" placeholder="e.g. Lahore" required></label>
+        <label>Country <input id="country" placeholder="e.g. Pakistan" required></label>
+        <label>Fiqh (school of thought)
+          <select id="fiqh">
+            <option value="hanafi">Sunni - Hanafi</option>
+            <option value="shafi">Sunni - Shafi, Maliki, Hanbali</option>
+            <option value="ahlehadith">Ahl-e-Hadith</option>
+            <option value="shia">Shia - Ithna Ashari (Jafari)</option>
+          </select>
+        </label>
+        <button type="submit">Show times</button>
+        <button type="button" id="geo" class="ghost">Use my location</button>
+      </form>
+      <p class="muted small-note">Your location is found automatically. The calculation method is chosen for your country. Fiqh changes Asr (Hanafi is later) and, for Shia, the Fajr, Maghrib and Isha timings.</p>
+    </section>
 
     <main class="grid">
       <section class="times">
@@ -74,20 +74,25 @@
         </div>
         <ul id="list"></ul>
         <button type="button" id="fmt" class="ghost small">Switch to 12-hour clock</button>
+        <div class="alerts">
+          <label class="switch"><input type="checkbox" id="alertOn"> Alert me at prayer time</label>
+          <button type="button" id="alertTest" class="ghost small">Test alert</button>
+          <p class="muted small-note">Plays a chime and shows a notification while the app is open. Phones may stop it once the app is closed.</p>
+        </div>
       </section>
 
       <section class="qibla">
         <svg id="compass" viewBox="0 0 240 240" role="img" aria-label="Qibla compass">
-          <path d="M120 2 l8 14 h-16z" fill="#ffc857"/>
+          <path class="cp" d="M120 2 l8 14 h-16z"/>
           <g id="dial">
-            <circle cx="120" cy="124" r="100" fill="#151a44" stroke="#262c66" stroke-width="2"/>
+            <circle class="cf" cx="120" cy="124" r="100"/>
             <g id="ticks"></g>
-            <text x="120" y="48" text-anchor="middle" fill="#9aa2d6" font-size="14" font-family="Sora">N</text>
+            <text class="cn" x="120" y="48" text-anchor="middle" font-size="14">N</text>
             <g id="needle">
-              <rect x="115" y="27" width="10" height="10" rx="1.5" fill="#0d1030" stroke="#ffc857" stroke-width="2"/>
-              <path d="M120 124 L112 124 L120 40 L128 124Z" fill="#ffc857"/>
-              <path d="M120 124 L112 124 L120 170 L128 124Z" fill="#262c66"/>
-              <circle cx="120" cy="124" r="6" fill="#0d1030" stroke="#ffc857" stroke-width="2"/>
+              <rect class="kb" x="115" y="27" width="10" height="10" rx="1.5"/>
+              <path class="nd" d="M120 124 L112 124 L120 40 L128 124Z"/>
+              <path class="nt" d="M120 124 L112 124 L120 170 L128 124Z"/>
+              <circle class="nc" cx="120" cy="124" r="6"/>
             </g>
           </g>
         </svg>
@@ -95,6 +100,11 @@
         <p class="angle"><span id="deg">--</span>° from north to the Kaaba</p>
         <button type="button" id="sensor" class="ghost small">Use phone compass</button>
         <p class="muted small-note" id="hint">On a laptop the needle shows the fixed bearing from north. On a phone, tap the button and hold it flat.</p>
+      </section>
+
+      <section class="events" id="ramadan" hidden>
+        <h2>Ramadan</h2>
+        <div id="ramBody"></div>
       </section>
 
       <section class="events">
@@ -135,6 +145,49 @@
         <p class="muted small-note">Saved in this browser only. Download a file now and then as a backup.</p>
       </section>
 
+      <section class="track" id="qaza">
+        <h2>Qaza prayers</h2>
+        <p class="muted">Keep count of missed prayers and reduce it as you make them up.</p>
+        <div id="qazaBody"></div>
+      </section>
+
+      <section class="track" id="account" hidden>
+        <h2>Account and sync</h2>
+        <p class="muted">Sign in to keep your tracking safe and the same on all your devices.</p>
+        <div id="accOut">
+          <button type="button" id="gSign" class="small">Continue with Google</button>
+          <form id="emailForm" class="emailform">
+            <label>Email <input type="email" id="accEmail" autocomplete="email" required></label>
+            <label>Password <input type="password" id="accPass" autocomplete="current-password" minlength="6" required></label>
+            <div class="actions">
+              <button type="submit" class="small">Sign in</button>
+              <button type="button" id="accCreate" class="ghost small">Create account</button>
+              <button type="button" id="accReset" class="ghost small">Forgot password</button>
+            </div>
+          </form>
+        </div>
+        <div id="accIn" hidden>
+          <p>Signed in as <strong id="accName"></strong></p>
+          <div class="actions">
+            <button type="button" id="syncNow" class="small">Sync now</button>
+            <button type="button" id="signOut" class="ghost small">Sign out</button>
+            <button type="button" id="delCloud" class="ghost small">Delete my cloud data</button>
+          </div>
+        </div>
+        <p id="accMsg" class="muted small-note" role="status"></p>
+        <p class="muted small-note">Your tracking is stored in your own account on Google Firebase and only you can read it. Your location and settings are not uploaded.</p>
+      </section>
+
+      <section class="track">
+        <h2>Backup and restore</h2>
+        <p class="muted">Your data lives on this device. Save a backup file, and restore it on a new phone or after clearing your browser.</p>
+        <div class="actions">
+          <button type="button" id="dlBackup" class="ghost small">Download backup (.json)</button>
+          <button type="button" id="restoreBtn" class="ghost small">Restore from backup</button>
+          <input type="file" id="restoreFile" accept="application/json,.json" hidden>
+        </div>
+      </section>
+
       <section id="report" class="report">
         <h2>Monthly report</h2>
         <label class="datepick no-print">Month <input type="month" id="repMonth"></label>
@@ -144,7 +197,9 @@
     </main>
   </div>
 </div>
+<div id="toast" class="toast" role="status" hidden></div>
 <script src="script.js"></script>
 <script src="support.js"></script>
+<script type="module" src="sync.js"></script>
 </body>
 </html>
