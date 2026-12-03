@@ -2,6 +2,7 @@ const $ = id => document.getElementById(id);
 const PRAYERS = [["Fajr","الفجر"],["Sunrise","الشروق"],["Dhuhr","الظهر"],["Asr","العصر"],["Maghrib","المغرب"],["Isha","العشاء"]];
 const KAABA = { lat: 21.4225, lng: 39.8262 };
 const state = { times: null, tz: null, qibla: 0, heading: null, hour12: false };
+let insDays = 30;
 const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
 
 // Bearing from your location to the Kaaba, in degrees from north
@@ -201,7 +202,7 @@ function renderStats() {
     html += '<div class="wk"><span class="d">' + k.slice(5) + "</span>" + FARD.map(n => '<span class="cell"><span class="dot' + (day[n] ? " on" : "") + '" title="' + n + '"></span></span>').join("") + "</div>";
   }
   $("week").innerHTML = html;
-  renderReport(); renderDash();
+  renderReport(); renderInsights();
 }
 function download(name, text, type) {
   const a = document.createElement("a");
@@ -216,33 +217,7 @@ $("checks").addEventListener("change", e => {
   log[k] = log[k] || {}; log[k][p] = e.target.checked;
   saveLog(log); stampDay(k); renderStats();
 });
-$("dlCsv").addEventListener("click", () => {
-  const rows = sortedDays().map(([k, d]) => [k].concat(FARD.map(n => d[n] ? "Yes" : "No"), FARD.filter(n => d[n]).length, d.Fast ? "Yes" : "No").join(","));
-  download("prayer-log.csv", ["Date," + FARD.join(",") + ",Total,Fasting"].concat(rows).join("\n"), "text/csv");
-});
-$("dlTxt").addEventListener("click", () => {
-  const rows = sortedDays().map(([k, d]) => k + "  " + FARD.map(n => n + (d[n] ? " [x]" : " [ ]")).join("  ") + "  (" + FARD.filter(n => d[n]).length + "/5)" + (d.Fast ? "  Fasted" : ""));
-  download("prayer-log.txt", "Prayer log\n==========\n" + (rows.join("\n") || "No entries yet."), "text/plain");
-});
 
-function renderDash() {
-  const log = loadLog(), keys = [];
-  for (let i = 29; i >= 0; i--) keys.push(dayKey(-i));
-  const first = Object.keys(log).sort()[0] || "9999";
-  const days = Math.max(keys.filter(k => k >= first).length, 1);
-  const per = {}; FARD.forEach(n => per[n] = 0);
-  let total = 0, best = 0, run = 0, streak = 0;
-  keys.forEach(k => FARD.forEach(n => { if ((log[k] || {})[n]) { per[n]++; total++; } }));
-  for (let i = 364; i >= 0; i--) { const d = log[dayKey(-i)] || {}; if (FARD.every(n => d[n])) { run++; best = Math.max(best, run); } else run = 0; }
-  for (let i = 0; i < 366; i++) { const d = log[dayKey(-i)] || {}; if (FARD.every(n => d[n])) streak++; else if (i > 0) break; }
-  const today = FARD.filter(n => (log[dayKey()] || {})[n]).length;
-  const stat = (v, l) => '<div class="stat"><strong>' + v + "</strong><span>" + l + "</span></div>";
-  $("dashBody").innerHTML =
-    '<div class="statrow">' + stat(today + "/5", "Today") + stat(streak, "Day streak") + stat(Math.round(total / (days * 5) * 100) + "%", "Last 30 days") + stat(best, "Best streak") + "</div>" +
-    '<div class="heat">' + FARD.map(n => '<span class="hl">' + n[0] + "</span>" + keys.map(k => '<span class="hc' + ((log[k] || {})[n] ? " on" : "") + '" title="' + k + " " + n + '"></span>').join("")).join("") + "</div>" +
-    '<p class="muted small-note">Each row is a prayer (F, D, A, M, I) and each column is a day. Oldest day is on the left, today on the right.</p>' +
-    '<div class="bars">' + FARD.map(n => '<div class="bar"><span>' + n + '</span><div><i style="width:' + Math.round(per[n] / days * 100) + '%"></i></div><span>' + per[n] + "/" + days + "</span></div>").join("") + "</div>";
-}
 
 function renderReport() {
   const el = $("repMonth"); if (!el.value) el.value = dayKey().slice(0, 7);
@@ -285,37 +260,14 @@ if (s0.mode === "city" && s0.city) { $("city").value = s0.city; $("country").val
 else autoLocate();
 setInterval(tick, 1000);
 
-// Install as an app (PWA): shows a card with an install button (Android) or steps (iPhone)
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-let installEvt = null;
-const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-const installDismissed = () => { try { return localStorage.getItem("pq-install-no") === "1"; } catch (e) { return false; } };
-function showInstall() {
-  if (standalone || installDismissed()) return;
-  if (installEvt) {
-    $("installText").textContent = "Install this app on your phone for quick access, full screen and offline use.";
-    $("install").hidden = false; $("installCard").hidden = false;
-  } else if (isIos) {
-    $("installText").textContent = "To add this app to your home screen, tap the Share button, then Add to Home Screen.";
-    $("install").hidden = true; $("installCard").hidden = false;
-  }
-}
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; showInstall(); });
-window.addEventListener("appinstalled", () => { $("installCard").hidden = true; });
-$("install").addEventListener("click", async () => {
-  if (!installEvt) return;
-  installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("installCard").hidden = true;
-});
-$("installNo").addEventListener("click", () => { $("installCard").hidden = true; try { localStorage.setItem("pq-install-no", "1"); } catch (e) {} });
-showInstall();
 
-// Menu: Home / My Dashboard
+// Menu: Home / Track / Insights / More
+const VIEWS = ["home", "track", "insights", "more"];
 function showView() {
-  const v = location.hash === "#dashboard" ? "dashboard" : "home";
-  $("view-home").hidden = v !== "home";
-  $("view-dashboard").hidden = v !== "dashboard";
+  let v = location.hash.slice(1);
+  if (v === "dashboard") v = "track";
+  if (!VIEWS.includes(v)) v = "home";
+  VIEWS.forEach(n => { $("view-" + n).hidden = n !== v; });
   document.querySelectorAll(".menu a").forEach(a => {
     if (a.dataset.v === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
@@ -430,7 +382,7 @@ function ramTick(now) {
 }
 
 // Qaza prayers
-const QUEUE = FARD.concat("Witr"), QKEY = "pq-qaza";
+const QUEUE = FARD, QKEY = "pq-qaza";
 const loadQ = () => { try { return JSON.parse(localStorage.getItem(QKEY) || "{}"); } catch (e) { return {}; } };
 const saveQ = q => { try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch (e) { setStatus("Could not save. Allow site storage in your browser.", true); }
   stampQ(); };
@@ -481,3 +433,156 @@ function stampQ() {
   window.dispatchEvent(new Event("pq-changed"));
 }
 window.addEventListener("pq-synced", () => { renderChecks(); renderStats(); renderQaza(); });
+
+// Install as an app (PWA): a button that is always visible until the app is installed
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+let installEvt = null;
+const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+function installUi() {
+  $("instBtn").hidden = standalone || !!window.__installed;
+  $("instBtn2").hidden = standalone || !!window.__installed;
+  $("instDone").hidden = !(standalone || window.__installed);
+}
+function openInstallHelp() {
+  $("instSteps").innerHTML = isIos
+    ? "<li>Open this page in Safari.</li><li>Tap the Share button.</li><li>Choose Add to Home Screen, then tap Add.</li>"
+    : "<li>Open the browser menu (the three dots).</li><li>Choose Install app or Add to Home screen.</li><li>Confirm. The icon appears on your home screen.</li>";
+  const d = $("instHelp"); if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+}
+async function installClick() {
+  if (installEvt) { installEvt.prompt(); await installEvt.userChoice; installEvt = null; return; }
+  openInstallHelp();
+}
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; });
+window.addEventListener("appinstalled", () => { window.__installed = true; installUi(); });
+$("instBtn").addEventListener("click", installClick);
+$("instBtn2").addEventListener("click", installClick);
+$("instClose").addEventListener("click", () => $("instHelp").close ? $("instHelp").close() : $("instHelp").removeAttribute("open"));
+installUi();
+
+// Insights: trends, streaks, year heatmap
+function streaks(log) {
+  let best = 0, run = 0, cur = 0;
+  for (let i = 364; i >= 0; i--) { const d = log[dayKey(-i)] || {}; if (FARD.every(n => d[n])) { run++; best = Math.max(best, run); } else run = 0; }
+  for (let i = 0; i < 366; i++) { const d = log[dayKey(-i)] || {}; if (FARD.every(n => d[n])) cur++; else if (i > 0) break; }
+  return { best, cur };
+}
+function renderInsights() {
+  const log = loadLog(), keys = [];
+  for (let i = insDays - 1; i >= 0; i--) keys.push(dayKey(-i));
+  const first = Object.keys(log).sort()[0] || "9999";
+  const used = keys.filter(k => k >= first);
+  const per = {}; FARD.forEach(n => per[n] = 0);
+  let total = 0, perfect = 0, fasts = 0;
+  used.forEach(k => { const d = log[k] || {}, c = FARD.filter(n => d[n]).length; total += c; if (c === 5) perfect++; if (d.Fast) fasts++; FARD.forEach(n => { if (d[n]) per[n]++; }); });
+  const pct = used.length ? Math.round(total / (used.length * 5) * 100) : 0;
+  const st = streaks(log), tile = (v, l) => '<div class="stat"><strong>' + v + "</strong><span>" + l + "</span></div>";
+  const bw = 6, gap = 2, W = keys.length * (bw + gap);
+  const bars = keys.map((k, i) => { const c = FARD.filter(n => (log[k] || {})[n]).length, h = k < first ? 3 : Math.max(3, c / 5 * 56); return '<rect class="tb' + (k < first || c === 0 ? " t0" : "") + '" x="' + i * (bw + gap) + '" y="' + (60 - h) + '" width="' + bw + '" height="' + h + '" rx="1.5"><title>' + k + ": " + c + "/5</title></rect>"; }).join("");
+  const weakest = used.length ? FARD.slice().sort((a, b) => per[a] - per[b])[0] : null;
+  const note = !used.length ? "Tick your prayers in Track to see your insights here."
+    : per[weakest] < used.length ? weakest + " is your most missed prayer: " + per[weakest] + " of " + used.length + " days prayed." : "You prayed all five prayers on every day in this period.";
+  $("insBody").innerHTML = '<div class="statrow">' + tile(pct + "%", "Prayers completed") + tile(perfect, "Perfect days") + tile(st.cur, "Current streak") + tile(st.best, "Best streak") + "</div>" +
+    '<svg class="trend" viewBox="0 0 ' + W + ' 60" preserveAspectRatio="none" role="img" aria-label="Prayers per day">' + bars + "</svg>" +
+    '<p class="muted small-note">Each bar is one day. A taller bar means more of the five prayers.</p>' +
+    "<p>" + note + (fasts ? " You kept " + fasts + (fasts === 1 ? " fast" : " fasts") + " in this period." : "") + "</p>" +
+    '<div class="bars">' + FARD.map(n => '<div class="bar"><span>' + n + '</span><div><i style="width:' + (used.length ? Math.round(per[n] / used.length * 100) : 0) + '%"></i></div><span>' + per[n] + "/" + used.length + "</span></div>").join("") + "</div>";
+  // year heatmap: weeks as columns, Sunday first
+  const days = []; for (let i = 363; i >= 0; i--) days.push(dayKey(-i));
+  const lead = new Date(days[0] + "T12:00:00Z").getUTCDay();
+  let cells = ""; for (let i = 0; i < lead; i++) cells += '<span class="yc pad"></span>';
+  days.forEach(k => { const c = FARD.filter(n => (log[k] || {})[n]).length; cells += '<span class="yc y' + (k < first ? 0 : c) + '" title="' + k + ": " + c + '/5"></span>'; });
+  $("yearBody").innerHTML = '<div class="yearwrap"><div class="year">' + cells + '</div></div><p class="muted small-note">Darker means more prayers that day. Scroll sideways to see the whole year.</p>';
+}
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  insDays = Number(b.dataset.days);
+  document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  renderInsights();
+}));
+renderInsights();
+
+// Share card (monthly report as an image)
+function monthStats(ym) {
+  const [y, m] = ym.split("-").map(Number), log = loadLog(), today = dayKey();
+  const first = Object.keys(log).sort()[0] || "9999", per = {}; FARD.forEach(n => per[n] = 0);
+  let days = 0, total = 0, full = 0, fasts = 0, run = 0, best = 0;
+  for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
+    const k = y + "-" + pad(m) + "-" + pad(d); if (k > today || k < first) continue;
+    days++; const x = log[k] || {}, c = FARD.filter(n => x[n]).length; total += c; if (x.Fast) fasts++;
+    FARD.forEach(n => { if (x[n]) per[n]++; });
+    if (c === 5) { full++; run++; best = Math.max(best, run); } else run = 0;
+  }
+  return { title: new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" }), days, total, full, fasts, best, per, pct: days ? Math.round(total / (days * 5) * 100) : 0 };
+}
+function drawShare(ms) {
+  const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
+  const g = c.getContext("2d"), serif = "Fraunces, Georgia, serif", sans = "'DM Sans', system-ui, sans-serif";
+  g.fillStyle = "#f4efe6"; g.fillRect(0, 0, 1080, 1350);
+  g.fillStyle = "#1f6b52"; g.fillRect(0, 0, 1080, 14);
+  g.fillStyle = "#1d2b24"; g.textBaseline = "alphabetic";
+  g.font = "700 46px " + serif; g.fillText("Prayer Times", 80, 130);
+  g.fillStyle = "#5d6b63"; g.font = "400 34px " + sans; g.fillText(ms.title, 80, 190);
+  g.fillStyle = "#1f6b52"; g.font = "700 300px " + serif; g.fillText(ms.pct + "%", 70, 520);
+  g.fillStyle = "#1d2b24"; g.font = "500 40px " + sans; g.fillText("of my prayers completed this month", 80, 590);
+  const stat = (x, v, l) => { g.fillStyle = "#a4561a"; g.font = "700 76px " + serif; g.fillText(String(v), x, 730); g.fillStyle = "#5d6b63"; g.font = "400 30px " + sans; g.fillText(l, x, 780); };
+  stat(80, ms.full, "perfect days"); stat(440, ms.best, "best streak"); stat(780, ms.fasts, "fasts kept");
+  FARD.forEach((n, i) => {
+    const y = 900 + i * 82, w = ms.days ? ms.per[n] / ms.days : 0;
+    g.fillStyle = "#1d2b24"; g.font = "500 34px " + sans; g.fillText(n, 80, y + 12);
+    g.fillStyle = "#e4eee8"; g.fillRect(300, y - 16, 560, 26);
+    g.fillStyle = "#1f6b52"; g.fillRect(300, y - 16, 560 * w, 26);
+    g.fillStyle = "#5d6b63"; g.font = "400 30px " + sans; g.fillText(ms.per[n] + "/" + ms.days, 890, y + 10);
+  });
+  g.fillStyle = "#5d6b63"; g.font = "400 28px " + sans; g.fillText("shahbazlakhani.github.io/Prayer-Times-and-Qibla", 80, 1290);
+  return c;
+}
+$("shareImg").addEventListener("click", async () => {
+  const ms = monthStats($("repMonth").value || dayKey().slice(0, 7));
+  if (!ms.days) return setStatus("No entries for this month yet. Tick your prayers first.", true);
+  const c = drawShare(ms), blob = await new Promise(r => c.toBlob(r, "image/png")), file = new File([blob], "prayer-report.png", { type: "image/png" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "My prayer report" }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  download("prayer-report.png", blob, "image/png");
+});
+
+// Tasbeeh counter (saved on this device)
+const TAS = "pq-tasbeeh";
+const tasLoad = () => { try { return Object.assign({ n: 0, total: 0, rounds: 0, target: 33 }, JSON.parse(localStorage.getItem(TAS) || "{}")); } catch (e) { return { n: 0, total: 0, rounds: 0, target: 33 }; } };
+function tasDraw() {
+  const t = tasLoad(); $("tasTap").textContent = t.n; $("tasTarget").value = String(t.target);
+  $("tasInfo").textContent = (t.target ? "Rounds: " + t.rounds + " | " : "") + "Total: " + t.total;
+}
+function tasSave(t) { try { localStorage.setItem(TAS, JSON.stringify(t)); } catch (e) {} }
+$("tasTap").addEventListener("click", () => {
+  const t = tasLoad(); t.n++; t.total++;
+  if (t.target && t.n >= t.target) { t.n = 0; t.rounds++; try { navigator.vibrate && navigator.vibrate([80, 60, 80]); } catch (e) {} }
+  else { try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} }
+  tasSave(t); tasDraw();
+});
+$("tasTarget").addEventListener("change", () => { const t = tasLoad(); t.target = Number($("tasTarget").value); t.n = 0; tasSave(t); tasDraw(); });
+$("tasReset").addEventListener("click", () => { const t = tasLoad(); tasSave({ n: 0, total: 0, rounds: 0, target: t.target }); tasDraw(); });
+tasDraw();
+
+// Dua of the day
+const DUAS = [
+  ["رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ", "Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.", "Quran 2:201"],
+  ["رَبِّ زِدْنِي عِلْمًا", "My Lord, increase me in knowledge.", "Quran 20:114"],
+  ["رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي", "My Lord, expand my chest for me and make my task easy for me.", "Quran 20:25-26"],
+  ["رَبَّنَا ظَلَمْنَا أَنفُسَنَا وَإِن لَّمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ", "Our Lord, we have wronged ourselves. If You do not forgive us and have mercy on us, we will surely be among the losers.", "Quran 7:23"],
+  ["حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ", "Allah is enough for me. There is no god but Him. In Him I place my trust, and He is the Lord of the Mighty Throne.", "Quran 9:129"],
+  ["اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ", "O Allah, help me to remember You, thank You, and worship You well.", "Abu Dawud"],
+  ["لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", "There is no power and no strength except with Allah.", "Bukhari and Muslim"],
+  ["سُبْحَانَ اللَّهِ وَبِحَمْدِهِ سُبْحَانَ اللَّهِ الْعَظِيمِ", "Glory be to Allah and praise be to Him. Glory be to Allah, the Almighty.", "Bukhari and Muslim"],
+  ["اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي", "O Allah, You are the Pardoner and You love to pardon, so pardon me.", "Tirmidhi"],
+  ["رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً إِنَّكَ أَنتَ الْوَهَّابُ", "Our Lord, do not let our hearts deviate after You have guided us, and grant us mercy from Yourself. You are the Giver.", "Quran 3:8"]
+];
+let duaIdx = (() => { const [Y, M, D] = dayKey().split("-").map(Number); return Math.floor((Date.UTC(Y, M - 1, D) - Date.UTC(Y, 0, 0)) / 86400000) % DUAS.length; })();
+function renderDua() {
+  const d = DUAS[duaIdx];
+  $("duaBody").innerHTML = '<p class="duaar" lang="ar" dir="rtl">' + d[0] + "</p><p>" + d[1] + '</p><p class="muted small-note">' + d[2] + "</p>";
+}
+$("duaNext").addEventListener("click", () => { duaIdx = (duaIdx + 1) % DUAS.length; renderDua(); });
+renderDua();

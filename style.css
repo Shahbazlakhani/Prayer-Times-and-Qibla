@@ -172,3 +172,53 @@ th:first-child,td:first-child{text-align:left}
   th,td{border-color:#999}
   .muted{color:#444}
 }
+
+/* ---- v2: 4-tab app layout, insights, tasbeeh, dua, install ---- */
+.datebar{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:12px}
+.dates{display:flex;flex-direction:column;gap:2px;min-width:0}
+#instBtn{flex:none}
+.menu a svg{flex:none}
+.seg{display:flex;gap:8px;margin:10px 0 0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.trend{display:block;width:100%;height:90px;margin-top:14px}
+.tb{fill:var(--accent)}
+.tb.t0{fill:var(--soft)}
+.yearwrap{overflow-x:auto;padding-bottom:8px}
+.year{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,12px);grid-auto-columns:12px;gap:3px;width:max-content}
+.yc{border-radius:3px;background:var(--soft)}
+.yc.pad{background:transparent}
+.y1{background:color-mix(in srgb,var(--accent) 25%,var(--soft))}
+.y2{background:color-mix(in srgb,var(--accent) 45%,var(--soft))}
+.y3{background:color-mix(in srgb,var(--accent) 65%,var(--soft))}
+.y4{background:color-mix(in srgb,var(--accent) 85%,var(--soft))}
+.y5{background:var(--accent)}
+.tas{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin:14px 0}
+.tapbtn{width:150px;height:150px;border-radius:50%;padding:0;font:700 3rem Fraunces,Georgia,serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.tapbtn:active{transform:scale(.97)}
+.tasside{display:grid;gap:10px}
+.duaar{font:400 clamp(1.5rem,6vw,1.9rem)/1.9 Amiri,serif;color:var(--accent);margin:8px 0}
+.dua>.small{margin-top:6px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);width:min(92vw,420px);padding:22px}
+dialog::backdrop{background:#0008}
+dialog ol{padding-left:20px;margin:10px 0}
+dialog li{display:list-item;border:0;padding:4px 0}
+@media(max-width:700px){
+  .wrap{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  .menu a{font-size:.72rem}
+  .locbtn{min-height:44px}
+  button.small,.seg button{min-height:44px}
+}
+@media(max-width:480px){
+  .ringwrap{width:min(100%,210px)}
+  .next{padding:18px 12px 16px;margin-bottom:12px}
+  .grid{gap:14px;margin-top:12px}
+  .brand h1{font-size:1.1rem}
+  .datebar{margin-top:14px}
+  #dateG{font-size:1.25rem}
+  .tapbtn{width:132px;height:132px}
+}
+@media(max-width:360px){
+  .search{grid-template-columns:1fr}
+  .locbtn{max-width:52%}
+}
+@media print{.seg,.datebar,.menu,.grid>*:not(.report){display:none!important}}

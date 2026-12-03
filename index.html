@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Prayer Times and Qibla Dashboard</title>
+<title>Prayer Times and Qibla</title>
 <meta name="description" content="Daily prayer times, Qibla compass, upcoming Islamic events and a personal prayer tracker.">
 <meta name="theme-color" content="#f4efe6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101a16" media="(prefers-color-scheme: dark)">
@@ -26,24 +26,17 @@
     <button type="button" id="locBtn" class="locbtn" aria-expanded="false" aria-controls="finder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="place">Finding location…</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
   </header>
   <div class="datebar">
-    <span id="dateG">Loading…</span>
-    <span id="dateH"></span>
-  </div>
-  <aside id="installCard" class="installcard" hidden>
-    <p id="installText">Add this app to your home screen.</p>
-    <div class="actions">
-      <button type="button" id="install" class="small" hidden>Install app</button>
-      <button type="button" id="installNo" class="ghost small">Not now</button>
+    <div class="dates">
+      <span id="dateG">Loading…</span>
+      <span id="dateH"></span>
     </div>
-  </aside>
+    <button type="button" id="instBtn" class="small" hidden>Install app</button>
+  </div>
 
-  <nav class="menu" aria-label="Main menu">
-    <a href="#home" data-v="home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Home</span></a>
-    <a href="#dashboard" data-v="dashboard"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>My Dashboard</span></a>
-  </nav>
+  <nav class="menu" aria-label="Main menu"><a href="#home" data-v="home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span>Home</span></a><a href="#track" data-v="track"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span>Track</span></a><a href="#insights" data-v="insights"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Insights</span></a><a href="#more" data-v="more"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg><span>More</span></a></nav>
   <p id="status" class="muted" role="status"></p>
 
-  <!-- HOME: prayer times, Qibla, upcoming events -->
+  <!-- HOME -->
   <div id="view-home" class="view">
     <section class="finder" id="finder" hidden>
       <form id="search" class="search">
@@ -102,6 +95,13 @@
         <p class="muted small-note" id="hint">On a laptop the needle shows the fixed bearing from north. On a phone, tap the button and hold it flat.</p>
       </section>
 
+      <section class="events dua">
+        <h2>Dua of the day</h2>
+        <div id="duaBody"></div>
+        <button type="button" id="duaNext" class="ghost small">Next dua</button>
+        <p class="muted small-note">Please check the wording with a trusted source before you share it.</p>
+      </section>
+
       <section class="events" id="ramadan" hidden>
         <h2>Ramadan</h2>
         <div id="ramBody"></div>
@@ -122,27 +122,17 @@
     </main>
   </div>
 
-  <!-- MY DASHBOARD: the user's own tracking data -->
-  <div id="view-dashboard" class="view" hidden>
-    <h2 class="viewtitle">My Dashboard</h2>
-    <p class="muted">Your own prayer tracking. It is saved on this device only.</p>
+  <!-- TRACK -->
+  <div id="view-track" class="view" hidden>
+    <h2 class="viewtitle">Track</h2>
+    <p class="muted">Your own daily record. It is saved on this device and in your account if you sign in.</p>
     <main class="grid">
-      <section class="track dash">
-        <h2>Overview</h2>
-        <div id="dashBody"></div>
-      </section>
-
       <section class="track">
         <h2>Prayer tracker</h2>
         <p id="trackSummary" class="muted">Tick each prayer after you pray.</p>
         <label class="datepick">Marking prayers for <input type="date" id="trackDate"></label>
         <div id="checks" class="checks"></div>
         <div id="week" class="week"></div>
-        <div class="actions">
-          <button type="button" id="dlCsv" class="ghost small">Download log (.csv)</button>
-          <button type="button" id="dlTxt" class="ghost small">Download notes (.txt)</button>
-        </div>
-        <p class="muted small-note">Saved in this browser only. Download a file now and then as a backup.</p>
       </section>
 
       <section class="track" id="qaza">
@@ -151,6 +141,61 @@
         <div id="qazaBody"></div>
       </section>
 
+      <section class="track" id="tasbeeh">
+        <h2>Tasbeeh</h2>
+        <div class="tas">
+          <button type="button" id="tasTap" class="tapbtn" aria-label="Count one">0</button>
+          <div class="tasside">
+            <label>Target
+              <select id="tasTarget">
+                <option value="33">33</option>
+                <option value="99">99</option>
+                <option value="100">100</option>
+                <option value="0">No target</option>
+              </select>
+            </label>
+            <p id="tasInfo" class="muted"></p>
+            <button type="button" id="tasReset" class="ghost small">Reset</button>
+          </div>
+        </div>
+        <p class="muted small-note">The tasbeeh count is saved on this device only.</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- INSIGHTS -->
+  <div id="view-insights" class="view" hidden>
+    <h2 class="viewtitle">Insights</h2>
+    <div class="seg" role="group" aria-label="Period">
+      <button type="button" data-days="7" class="ghost small">7 days</button>
+      <button type="button" data-days="30" class="ghost small" aria-pressed="true">30 days</button>
+      <button type="button" data-days="90" class="ghost small">90 days</button>
+    </div>
+    <main class="grid">
+      <section class="track dash">
+        <h2>Overview</h2>
+        <div id="insBody"></div>
+      </section>
+      <section class="track">
+        <h2>Last 12 months</h2>
+        <div id="yearBody"></div>
+      </section>
+      <section id="report" class="report">
+        <h2>Monthly report</h2>
+        <label class="datepick no-print">Month <input type="month" id="repMonth"></label>
+        <div id="repBody"></div>
+        <div class="actions no-print">
+          <button type="button" id="shareImg" class="small">Share as image</button>
+          <button type="button" id="printRep" class="ghost small">Print or save as PDF</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MORE -->
+  <div id="view-more" class="view" hidden>
+    <h2 class="viewtitle">More</h2>
+    <main class="grid">
       <section class="track" id="account" hidden>
         <h2>Account and sync</h2>
         <p class="muted">Sign in to keep your tracking safe and the same on all your devices.</p>
@@ -179,24 +224,31 @@
       </section>
 
       <section class="track">
+        <h2>Run as an app</h2>
+        <p class="muted">Add this to your home screen. It opens full screen like a normal app and works offline.</p>
+        <p id="instDone" class="lock" hidden>This app is installed on this device.</p>
+        <div class="actions"><button type="button" id="instBtn2" hidden>Install app</button></div>
+      </section>
+
+      <section class="track">
         <h2>Backup and restore</h2>
-        <p class="muted">Your data lives on this device. Save a backup file, and restore it on a new phone or after clearing your browser.</p>
+        <p class="muted">If you do not sign in, your data lives only on this device. Save a backup file and restore it on a new phone or after clearing your browser.</p>
         <div class="actions">
           <button type="button" id="dlBackup" class="ghost small">Download backup (.json)</button>
           <button type="button" id="restoreBtn" class="ghost small">Restore from backup</button>
           <input type="file" id="restoreFile" accept="application/json,.json" hidden>
         </div>
       </section>
-
-      <section id="report" class="report">
-        <h2>Monthly report</h2>
-        <label class="datepick no-print">Month <input type="month" id="repMonth"></label>
-        <div id="repBody"></div>
-        <div class="actions no-print"><button type="button" id="printRep" class="small">Print or save as PDF</button></div>
-      </section>
     </main>
   </div>
 </div>
+
+<dialog id="instHelp">
+  <h2>Run as an app</h2>
+  <ol id="instSteps"></ol>
+  <p class="muted small-note">If you do not see the option, open this page in the normal browser, not in a private window.</p>
+  <button type="button" id="instClose" class="small">Got it</button>
+</dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="script.js"></script>
 <script src="support.js"></script>
