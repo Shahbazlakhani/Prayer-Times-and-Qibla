@@ -56,6 +56,15 @@
       <p class="muted small-note">Your location is found automatically. The calculation method is chosen for your country. Fiqh changes Asr (Hanafi is later) and, for Shia, the Fajr, Maghrib and Isha timings.</p>
     </section>
 
+    <aside id="askCard" class="askcard" hidden>
+      <p id="askText"></p>
+      <div class="actions">
+        <button type="button" id="askYes" class="small">Yes, I prayed</button>
+        <button type="button" id="askLater" class="ghost small">Not yet</button>
+        <button type="button" id="askMissed" class="ghost small">I missed it</button>
+      </div>
+    </aside>
+
     <main class="grid">
       <section class="times">
         <div class="next">
@@ -139,6 +148,17 @@
         <h2>Qaza prayers</h2>
         <p class="muted">Keep count of missed prayers and reduce it as you make them up.</p>
         <div id="qazaBody"></div>
+      </section>
+
+      <section class="track" id="quran">
+        <h2>Quran reading</h2>
+        <div id="quranBody"></div>
+        <div class="qset">
+          <label>Pages in your Quran <input type="number" id="quTotal" min="1" inputmode="numeric"></label>
+          <label>Finish in (days) <input type="number" id="quDays" min="1" inputmode="numeric"></label>
+        </div>
+        <div class="actions"><button type="button" id="quNew" class="small" hidden>Start a new khatam</button></div>
+        <p class="muted small-note">Saved on this device only. Count the pages of the Quran you read from, as page counts differ between printings.</p>
       </section>
 
       <section class="track" id="tasbeeh">
@@ -228,6 +248,28 @@
         <p class="muted">Add this to your home screen. It opens full screen like a normal app and works offline.</p>
         <p id="instDone" class="lock" hidden>This app is installed on this device.</p>
         <div class="actions"><button type="button" id="instBtn2" hidden>Install app</button></div>
+      </section>
+
+      <section class="track">
+        <h2>Prayer alarms in your calendar</h2>
+        <p class="muted">Download a calendar file with the five prayer times for your location, then open it to add them to your phone calendar. The alarms then work even when this app is closed.</p>
+        <label class="datepick">Which days
+          <select id="icsMonths">
+            <option value="this">Rest of this month</option>
+            <option value="next">Next month</option>
+            <option value="both">Rest of this month and next month</option>
+          </select>
+        </label>
+        <label class="datepick">Alarm
+          <select id="icsAlarm">
+            <option value="0">At prayer time</option>
+            <option value="5">5 minutes before</option>
+            <option value="10">10 minutes before</option>
+            <option value="15">15 minutes before</option>
+          </select>
+        </label>
+        <div class="actions"><button type="button" id="icsBtn" class="small">Download calendar file (.ics)</button></div>
+        <p class="muted small-note">The Apple Calendar uses the alarm above. Google Calendar usually uses its own notification settings. Times follow the place and fiqh you chose on Home, and you need to download a new file each month.</p>
       </section>
 
       <section class="track">

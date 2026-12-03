@@ -19,6 +19,7 @@ Daily prayer times for any city, a live countdown to the next prayer, and a Qibl
 - Tracking dashboard: today, streak, 30-day completion, best streak, a 30-day heatmap and per-prayer bars
 - Mark any past day too, and get a monthly report (totals, streak, most missed prayer) you can print or save as PDF
 - "Support us" button that opens WhatsApp (edit `support.js` with your number)
+- "Did you pray?" card, Quran reading tracker, and a calendar file (.ics) with prayer alarms
 - Prayer alerts (chime and notification while the app is open), Ramadan mode (Sehri and Iftar countdown), Qaza counter, fasting tracker, backup and restore
 - Installable as a mobile app (PWA) that opens full screen and works offline with the last loaded times
 - Responsive layout for phones, tablets and desktop

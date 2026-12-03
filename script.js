@@ -37,6 +37,7 @@ async function load(url, label) {
     state.times = d.timings;
     state.tz = d.meta.timezone;
     state.qibla = qiblaBearing(d.meta.latitude, d.meta.longitude);
+    state.lat = d.meta.latitude; state.lng = d.meta.longitude;
     const h = d.date.hijri;
     state.hijriMonth = Number(h.month.number); state.hijriDay = h.day;
     const g = d.date.gregorian;
@@ -105,7 +106,7 @@ function tick() {
   if (lastDay && dayKey() !== lastDay) { trackDay = null; renderChecks(); renderStats(); renderEvents(); }
   if (!state.times) return;
   const now = nowSec(state.tz);
-  alertCheck(now); ramTick(now);
+  alertCheck(now); ramTick(now); renderAsk();
   const list = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
   let next = list.find(n => toSec(state.times[n]) > now), diff, prevAt;
   if (next) {
@@ -202,7 +203,7 @@ function renderStats() {
     html += '<div class="wk"><span class="d">' + k.slice(5) + "</span>" + FARD.map(n => '<span class="cell"><span class="dot' + (day[n] ? " on" : "") + '" title="' + n + '"></span></span>').join("") + "</div>";
   }
   $("week").innerHTML = html;
-  renderReport(); renderInsights();
+  renderReport(); renderInsights(); renderAsk();
 }
 function download(name, text, type) {
   const a = document.createElement("a");
@@ -586,3 +587,97 @@ function renderDua() {
 }
 $("duaNext").addEventListener("click", () => { duaIdx = (duaIdx + 1) % DUAS.length; renderDua(); });
 renderDua();
+
+// "Did you pray?" card: asks about the latest prayer time that has passed and is not ticked
+const askSkip = (() => { try { return JSON.parse(sessionStorage.getItem("pq-ask") || "{}"); } catch (e) { return {}; } })();
+const askSave = () => { try { sessionStorage.setItem("pq-ask", JSON.stringify(askSkip)); } catch (e) {} };
+function askTarget() {
+  if (!state.times || !state.tz) return null;
+  const now = nowSec(state.tz), day = loadLog()[dayKey()] || {}, k = dayKey();
+  const miss = FARD.filter(n => toSec(state.times[n]) <= now && !day[n] && !((askSkip[k + n] || 0) > Date.now()));
+  return miss.length ? { n: miss[miss.length - 1], more: miss.length - 1 } : null;
+}
+function renderAsk() {
+  const t = askTarget(), c = $("askCard");
+  if (!t) { c.hidden = true; return; }
+  const text = "Did you pray " + t.n + "?" + (t.more ? " (" + t.more + " more earlier today not ticked)" : "");
+  if ($("askText").textContent !== text) $("askText").textContent = text;
+  c.dataset.p = t.n; c.hidden = false;
+}
+$("askYes").addEventListener("click", () => {
+  const p = $("askCard").dataset.p; if (!p) return;
+  const log = loadLog(), k = dayKey(); log[k] = log[k] || {}; log[k][p] = true;
+  saveLog(log); stampDay(k); renderChecks(); renderStats(); renderAsk();
+});
+$("askLater").addEventListener("click", () => {
+  const p = $("askCard").dataset.p; askSkip[dayKey() + p] = Date.now() + 30 * 60000; askSave(); renderAsk();
+});
+$("askMissed").addEventListener("click", () => {
+  const p = $("askCard").dataset.p; if (!p) return;
+  const q = loadQ(); q[p] = (parseInt(q[p], 10) || 0) + 1; saveQ(q); renderQaza();
+  askSkip[dayKey() + p] = 8.64e15; askSave(); setStatus(p + " was added to your qaza.", false); renderAsk();
+});
+
+// Quran reading tracker (saved on this device)
+const QUR = "pq-quran";
+const quLoad = () => { try { return Object.assign({ total: 604, days: 30, start: null, log: {}, khatams: 0 }, JSON.parse(localStorage.getItem(QUR) || "{}")); } catch (e) { return { total: 604, days: 30, start: null, log: {}, khatams: 0 }; } };
+const quSave = q => { try { localStorage.setItem(QUR, JSON.stringify(q)); } catch (e) { setStatus("Could not save. Allow site storage in your browser.", true); } };
+const ymdMs = k => { const [y, m, d] = k.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+function quRender() {
+  const q = quLoad(), today = dayKey(), start = q.start || today;
+  const done = Object.keys(q.log).filter(k => k >= start).reduce((a, k) => a + (q.log[k] || 0), 0);
+  const left = Math.max(0, q.total - done), pct = Math.min(100, Math.round(done / q.total * 100));
+  const elapsed = Math.max(0, Math.round((ymdMs(today) - ymdMs(start)) / 86400000)), daysLeft = Math.max(1, q.days - elapsed);
+  const read = q.log[today] || 0;
+  $("quTotal").value = q.total; $("quDays").value = q.days;
+  $("quran").querySelector("#quranBody").innerHTML =
+    '<div class="qbar" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
+    "<p><strong>" + done + " of " + q.total + " pages</strong> (" + pct + "%)" + (q.khatams ? " | Khatams completed: " + q.khatams : "") + "</p>" +
+    (left ? '<p class="muted">' + left + " pages left. To finish in " + q.days + " days, read about <strong>" + Math.ceil(left / daysLeft) + "</strong> pages per day from now (" + daysLeft + (daysLeft === 1 ? " day" : " days") + " left).</p>"
+          : '<p class="lock">Khatam complete. May Allah accept it.</p>') +
+    '<p class="muted">Pages read today: <strong>' + read + '</strong></p><div class="quc">' + [-1, 1, 5, 10].map(d => '<button type="button" class="ghost small" data-qd="' + d + '">' + (d > 0 ? "+" : "") + d + "</button>").join("") + "</div>";
+  $("quNew").hidden = left > 0;
+}
+$("quran").addEventListener("click", e => {
+  const d = e.target.dataset.qd; if (!d) return;
+  const q = quLoad(), t = dayKey(); if (!q.start) q.start = t;
+  q.log[t] = Math.max(0, (q.log[t] || 0) + Number(d)); quSave(q); quRender();
+});
+$("quTotal").addEventListener("change", () => { const q = quLoad(); q.total = Math.max(1, parseInt($("quTotal").value, 10) || 604); quSave(q); quRender(); });
+$("quDays").addEventListener("change", () => { const q = quLoad(); q.days = Math.max(1, parseInt($("quDays").value, 10) || 30); quSave(q); quRender(); });
+$("quNew").addEventListener("click", () => { const q = quLoad(); q.khatams++; q.start = dayKey(1); quSave(q); quRender(); });
+quRender();
+
+// Calendar alarms (.ics) for the five prayers
+const icsStamp = dt => dt.getFullYear() + pad(dt.getMonth() + 1) + pad(dt.getDate()) + "T" + pad(dt.getHours()) + pad(dt.getMinutes()) + "00";
+$("icsBtn").addEventListener("click", async () => {
+  if (state.lat == null) return setStatus("Your location is not loaded yet. Open Home first.", true);
+  const mode = $("icsMonths").value, alarm = Number($("icsAlarm").value);
+  let y = Number(dayKey().slice(0, 4)), m = Number(dayKey().slice(5, 7));
+  const list = mode === "next" ? [] : [[y, m, true]];
+  if (mode !== "this") list.push(m === 12 ? [y + 1, 1, false] : [y, m + 1, false]);
+  setStatus("Preparing your calendar file…");
+  try {
+    const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Prayer Times//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Prayer Times"];
+    const stampNow = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z", place = $("place").textContent, today = dayKey();
+    for (const [yy, mm, fromToday] of list) {
+      const url = "https://api.aladhan.com/v1/calendar/" + yy + "/" + mm + "?latitude=" + state.lat + "&longitude=" + state.lng + "&" + params() + "&timezonestring=" + encodeURIComponent(state.tz);
+      const j = await (await fetch(url)).json();
+      if (j.code !== 200) throw new Error("bad response");
+      j.data.forEach(day => {
+        const [dd, mo, ye] = day.date.gregorian.date.split("-");
+        if (fromToday && ye + "-" + mo + "-" + dd < today) return;
+        FARD.forEach(n => {
+          const [hh, mi] = day.timings[n].slice(0, 5).split(":").map(Number);
+          const st = new Date(Number(ye), Number(mo) - 1, Number(dd), hh, mi), en = new Date(st.getTime() + 10 * 60000);
+          L.push("BEGIN:VEVENT", "UID:" + n + "-" + ye + mo + dd + "@prayer-times", "DTSTAMP:" + stampNow, "DTSTART:" + icsStamp(st), "DTEND:" + icsStamp(en),
+            "SUMMARY:" + n + " prayer", "DESCRIPTION:Prayer time for " + place.replace(/[,;]/g, " "),
+            "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + n + " prayer", "TRIGGER:" + (alarm ? "-PT" + alarm + "M" : "PT0S"), "END:VALARM", "END:VEVENT");
+        });
+      });
+    }
+    L.push("END:VCALENDAR");
+    download("prayer-times.ics", L.join("\r\n") + "\r\n", "text/calendar");
+    setStatus("Calendar file downloaded. Open it to add the prayer times to your calendar.");
+  } catch (e) { setStatus("Could not prepare the calendar file. Check your internet and try again.", true); }
+});

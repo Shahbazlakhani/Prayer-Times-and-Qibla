@@ -222,3 +222,12 @@ dialog li{display:list-item;border:0;padding:4px 0}
   .locbtn{max-width:52%}
 }
 @media print{.seg,.datebar,.menu,.grid>*:not(.report){display:none!important}}
+
+/* ---- v3: ask card, quran tracker ---- */
+.askcard{margin:14px 0 0;padding:14px 16px;border-radius:14px;background:var(--soft);border:1px solid var(--accent)}
+.askcard p{margin:0 0 10px;font-weight:700}
+.qbar{height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:14px 0 10px}
+.qbar i{display:block;height:100%;background:var(--accent)}
+.quc{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.qset{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px}
+.qset label{flex:1 1 140px}
