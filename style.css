@@ -178,8 +178,8 @@ th:first-child,td:first-child{text-align:left}
 .dates{display:flex;flex-direction:column;gap:2px;min-width:0}
 #instBtn{flex:none}
 .menu a svg{flex:none}
-.seg{display:flex;gap:8px;margin:10px 0 0}
-.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.seg,.segd{display:flex;gap:8px;margin:10px 0 0}
+.seg button[aria-pressed="true"],.segd button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
 .trend{display:block;width:100%;height:90px;margin-top:14px}
 .tb{fill:var(--accent)}
 .tb.t0{fill:var(--soft)}
@@ -231,3 +231,18 @@ dialog li{display:list-item;border:0;padding:4px 0}
 .quc{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
 .qset{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 12px}
 .qset label{flex:1 1 140px}
+
+/* ---- v4: seasons, ramadan view, daily ---- */
+.seasoncard{margin:14px 0 0;padding:16px;border-radius:14px;background:var(--soft);border:1px solid var(--accent)}
+.seasoncard h3{margin:0 0 6px;font:600 1.15rem Fraunces,Georgia,serif}
+.seasoncard p{margin:0 0 10px}
+.seasoncard .checks{margin:8px 0 12px}
+.sl{margin:8px 0;padding-left:20px}
+.sl li{display:list-item;border:0;padding:3px 0}
+a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:var(--accent);color:var(--on-accent);font-weight:700;text-decoration:none}
+.rtable{width:100%;max-width:none;font-size:.8rem}
+.rtable th,.rtable td{padding:7px 4px;white-space:nowrap}
+.rtable td input{width:22px;height:22px;accent-color:var(--accent)}
+.rtable tr.today td{background:var(--soft);font-weight:700}
+@media(max-width:480px){.rtable{font-size:.74rem}.rtable th,.rtable td{padding:6px 2px}}
+@media print{.segd,.seasoncard{display:none!important}}

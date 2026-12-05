@@ -46,7 +46,7 @@ async function load(url, label) {
     $("place").textContent = label || state.tz.split("/").pop().replace(/_/g, " ");
     showFinder(false);
     setStatus("");
-    renderList(); drawCompass(); renderChecks(); renderStats(); renderEvents(); renderRamadan(); tick();
+    renderList(); drawCompass(); renderChecks(); renderStats(); renderEvents(); renderRamadan(); renderSeasons(); renderDaily(); tick();
   } catch (e) {
     setStatus("Could not load times. Check the city and country spelling, then try again.", true);
   }
@@ -103,7 +103,7 @@ function renderList() {
 }
 
 function tick() {
-  if (lastDay && dayKey() !== lastDay) { trackDay = null; renderChecks(); renderStats(); renderEvents(); }
+  if (lastDay && dayKey() !== lastDay) { trackDay = null; renderChecks(); renderStats(); renderEvents(); renderSeasons(); renderDaily(); }
   if (!state.times) return;
   const now = nowSec(state.tz);
   alertCheck(now); ramTick(now); renderAsk();
@@ -263,7 +263,7 @@ setInterval(tick, 1000);
 
 
 // Menu: Home / Track / Insights / More
-const VIEWS = ["home", "track", "insights", "more"];
+const VIEWS = ["home", "track", "ramadan", "insights", "more"];
 function showView() {
   let v = location.hash.slice(1);
   if (v === "dashboard") v = "track";
@@ -273,6 +273,7 @@ function showView() {
     if (a.dataset.v === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
   window.scrollTo(0, 0);
+  if (v === "ramadan") renderRamadanView();
 }
 window.addEventListener("hashchange", showView);
 
@@ -320,7 +321,7 @@ function renderEvents() {
     '<ul class="evlist">' + evs.slice(1).map(e => "<li>" + chip(e.ms) + '<span class="en">' + e.name + '<small class="when">' + fmtDate(e.ms) + '</small></span><span class="t">' + whenText(e.days) + "</span></li>").join("") + "</ul>";
 }
 try { const a = localStorage.getItem("pq-adj"); if (a !== null) $("hijriAdj").value = a; } catch (e) {}
-$("hijriAdj").addEventListener("change", () => { try { localStorage.setItem("pq-adj", $("hijriAdj").value); } catch (e) {} renderEvents(); });
+$("hijriAdj").addEventListener("change", () => { try { localStorage.setItem("pq-adj", $("hijriAdj").value); } catch (e) {} renderEvents(); renderSeasons(); renderDaily(); });
 showView(); renderEvents();
 
 $("locBtn").addEventListener("click", () => showFinder($("finder").hidden));
@@ -552,8 +553,12 @@ $("shareImg").addEventListener("click", async () => {
 // Tasbeeh counter (saved on this device)
 const TAS = "pq-tasbeeh";
 const tasLoad = () => { try { return Object.assign({ n: 0, total: 0, rounds: 0, target: 33 }, JSON.parse(localStorage.getItem(TAS) || "{}")); } catch (e) { return { n: 0, total: 0, rounds: 0, target: 33 }; } };
+function tasOpt(n) {
+  const sel = $("tasTarget");
+  if (![...sel.options].some(o => o.value === String(n))) { const o = document.createElement("option"); o.value = String(n); o.textContent = String(n); sel.insertBefore(o, sel.options[sel.options.length - 1]); }
+}
 function tasDraw() {
-  const t = tasLoad(); $("tasTap").textContent = t.n; $("tasTarget").value = String(t.target);
+  const t = tasLoad(); tasOpt(t.target); $("tasTap").textContent = t.n; $("tasTarget").value = String(t.target);
   $("tasInfo").textContent = (t.target ? "Rounds: " + t.rounds + " | " : "") + "Total: " + t.total;
 }
 function tasSave(t) { try { localStorage.setItem(TAS, JSON.stringify(t)); } catch (e) {} }
@@ -580,13 +585,6 @@ const DUAS = [
   ["اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي", "O Allah, You are the Pardoner and You love to pardon, so pardon me.", "Tirmidhi"],
   ["رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً إِنَّكَ أَنتَ الْوَهَّابُ", "Our Lord, do not let our hearts deviate after You have guided us, and grant us mercy from Yourself. You are the Giver.", "Quran 3:8"]
 ];
-let duaIdx = (() => { const [Y, M, D] = dayKey().split("-").map(Number); return Math.floor((Date.UTC(Y, M - 1, D) - Date.UTC(Y, 0, 0)) / 86400000) % DUAS.length; })();
-function renderDua() {
-  const d = DUAS[duaIdx];
-  $("duaBody").innerHTML = '<p class="duaar" lang="ar" dir="rtl">' + d[0] + "</p><p>" + d[1] + '</p><p class="muted small-note">' + d[2] + "</p>";
-}
-$("duaNext").addEventListener("click", () => { duaIdx = (duaIdx + 1) % DUAS.length; renderDua(); });
-renderDua();
 
 // "Did you pray?" card: asks about the latest prayer time that has passed and is not ticked
 const askSkip = (() => { try { return JSON.parse(sessionStorage.getItem("pq-ask") || "{}"); } catch (e) { return {}; } })();
@@ -681,3 +679,189 @@ $("icsBtn").addEventListener("click", async () => {
     setStatus("Calendar file downloaded. Open it to add the prayer times to your calendar.");
   } catch (e) { setStatus("Could not prepare the calendar file. Check your internet and try again.", true); }
 });
+
+// ===== Seasons: cards that appear and disappear by the Hijri date =====
+const DAYMS = 864e5, isoUTC = ms => new Date(ms).toISOString().slice(0, 10);
+const todayMsUTC = () => { const [Y, M, D] = dayKey().split("-").map(Number); return Date.UTC(Y, M - 1, D); };
+function hijriToday() {
+  const adj = Number($("hijriAdj").value) || 0, [m, d] = hijri(todayMsUTC() + 43200000 - adj * DAYMS);
+  return { m, d };
+}
+const ordH = (m, d) => m * 31 + d;
+function inWin(h, a, b) { const x = ordH(h.m, h.d), s0 = ordH(a[0], a[1]), e0 = ordH(b[0], b[1]); return s0 <= e0 ? x >= s0 && x <= e0 : x >= s0 || x <= e0; }
+function seasonIds() {
+  let h; try { if (!/islamic/.test(HF.resolvedOptions().calendar)) return []; h = hijriToday(); } catch (e) { return []; }
+  const wd = new Date(dayKey() + "T12:00:00Z").getUTCDay(), ids = [];
+  if (inWin(h, [10, 1], [10, 3])) ids.push("eidFitr");
+  if (inWin(h, [12, 10], [12, 13])) ids.push("eidAdha");
+  if (h.m === 9) ids.push("ramadan");
+  if (inWin(h, [8, 15], [8, 31])) ids.push("preRamadan");
+  if (inWin(h, [12, 1], [12, 9])) ids.push("dhulhijjah");
+  if (inWin(h, [1, 9], [1, 11])) ids.push("ashura");
+  if (h.d >= 13 && h.d <= 15 && h.m !== 9 && h.m !== 12) ids.push("beez");
+  if (wd === 5) ids.push("jumuah");
+  return ids;
+}
+function ramStartMs() {
+  const t0 = todayMsUTC(), adj = Number($("hijriAdj").value) || 0;
+  for (let i = 0; i >= -45; i--) { const [m, d] = hijri(t0 + i * DAYMS + 43200000 - adj * DAYMS); if (m === 9 && d === 1) return t0 + i * DAYMS; }
+  for (let i = 1; i <= 400; i++) { const [m, d] = hijri(t0 + i * DAYMS + 43200000 - adj * DAYMS); if (m === 9 && d === 1) return t0 + i * DAYMS; }
+  return null;
+}
+const SEASON_NOTE = '<p class="muted small-note">The date can change by a day with moon sighting.</p>';
+const sToggle = (k, label, day) => '<label class="chk"><input type="checkbox" data-sk="' + k + '"' + (day[k] ? " checked" : "") + "><span>" + label + "</span></label>";
+function seasonCard(id, day, h) {
+  const list = items => "<ul class=\"sl\">" + items.map(x => "<li>" + x + "</li>").join("") + "</ul>";
+  if (id === "preRamadan") {
+    const s0 = ramStartMs(), n = s0 === null ? null : Math.round((s0 - todayMsUTC()) / DAYMS);
+    return "<h3>Ramadan is coming</h3><p>" + (n === null ? "Get ready for Ramadan." : n <= 0 ? "Ramadan is about to begin." : "Ramadan starts in about " + n + (n === 1 ? " day" : " days") + ".") + ' Plan your Quran reading and look at the timetable.</p><a class="btn" href="#ramadan">Open Ramadan planner</a>' + SEASON_NOTE;
+  }
+  if (id === "ramadan") return "<h3>Ramadan Mubarak</h3><p>Day " + h.d + ' of Ramadan.</p><div class="checks">' + sToggle("Fast", "I am fasting today", day) + sToggle("Taraweeh", "Taraweeh", day) + sToggle("Sadaqah", "Sadaqah", day) + '</div><a class="btn" href="#ramadan">Open Ramadan planner</a>';
+  if (id === "eidFitr") return "<h3>Eid Mubarak</h3>" + list(["Pay Sadaqat al-Fitr before the Eid prayer if you have not yet.", "Eat something, preferably dates, before you leave for the Eid prayer.", "Say the takbeer on the way to the prayer.", "Greet others: Taqabbal Allahu minna wa minkum."]) + SEASON_NOTE;
+  if (id === "eidAdha") return "<h3>Eid al-Adha Mubarak</h3>" + list(["Say the takbeer during these days.", "Qurbani is offered after the Eid prayer.", "Fasting is not allowed on Eid day and the days of Tashreeq (11 to 13 Dhul Hijjah)."]) + SEASON_NOTE;
+  if (id === "dhulhijjah") return "<h3>The first days of Dhul Hijjah</h3><p>These are among the best days for good deeds. Fasting is recommended, especially the Day of Arafah on the 9th for those who are not performing Hajj.</p>" + SEASON_NOTE;
+  if (id === "ashura") return "<h3>Ashura</h3><p>It is recommended to fast on the 10th of Muharram together with the 9th (or the 11th).</p><div class=\"checks\">" + sToggle("Fast", "I am fasting today", day) + "</div>" + SEASON_NOTE;
+  if (id === "beez") return "<h3>Ayyam-e-Beez</h3><p>The 13th, 14th and 15th of each Hijri month are recommended days of fasting. Today is the " + h.d + "th.</p><div class=\"checks\">" + sToggle("Fast", "I am fasting today", day) + "</div>" + SEASON_NOTE;
+  if (id === "jumuah") return "<h3>Jumu'ah Mubarak</h3><div class=\"checks\">" + sToggle("JKahf", "Read Surah Al-Kahf", day) + sToggle("JDurood", "Send durood on the Prophet", day) + sToggle("JEarly", "Go to Jumu'ah early", day) + "</div>";
+  return "";
+}
+const SEASON_ORDER = ["eidFitr", "eidAdha", "ramadan", "preRamadan", "dhulhijjah", "ashura", "beez", "jumuah"];
+function renderSeasons() {
+  const ids = seasonIds(), day = loadLog()[dayKey()] || {};
+  let h = { m: 0, d: 0 }; try { h = hijriToday(); } catch (e) {}
+  $("seasonBody").innerHTML = SEASON_ORDER.filter(x => ids.includes(x)).slice(0, 3).map(id => '<aside class="seasoncard" data-s="' + id + '">' + seasonCard(id, day, h) + "</aside>").join("");
+  $("navRamadan").hidden = !(ids.includes("preRamadan") || ids.includes("ramadan") || ids.includes("eidFitr"));
+}
+$("seasonBody").addEventListener("change", e => {
+  const k = e.target.dataset.sk; if (!k) return;
+  const log = loadLog(), t = dayKey(); log[t] = log[t] || {}; log[t][k] = e.target.checked;
+  saveLog(log); stampDay(t); renderChecks(); renderStats();
+});
+
+// ===== Ramadan view: timetable and planner =====
+let ramTimes = {};
+async function calMonth(y, m) {
+  const key = "pq-cal-" + y + "-" + m + "-" + state.lat.toFixed(2) + "," + state.lng.toFixed(2) + "-" + params();
+  try { const c = localStorage.getItem(key); if (c) return JSON.parse(c); } catch (e) {}
+  const j = await (await fetch("https://api.aladhan.com/v1/calendar/" + y + "/" + m + "?latitude=" + state.lat + "&longitude=" + state.lng + "&" + params() + "&timezonestring=" + encodeURIComponent(state.tz))).json();
+  if (j.code !== 200) throw new Error("bad response");
+  const out = {};
+  j.data.forEach(d => { const [dd, mo, ye] = d.date.gregorian.date.split("-"); out[ye + "-" + mo + "-" + dd] = { f: d.timings.Fajr.slice(0, 5), m: d.timings.Maghrib.slice(0, 5) }; });
+  try { localStorage.setItem(key, JSON.stringify(out)); } catch (e) {}
+  return out;
+}
+const ft = x => x ? fmtTime(x) : "--";
+const RAMK = ["Fast", "Taraweeh", "Sadaqah"];
+function renderRamTable() {
+  const s0 = ramStartMs(); if (s0 === null) return;
+  const log = loadLog(), today = todayMsUTC(); let rows = "", f = 0, t = 0, sd = 0;
+  for (let i = 0; i < 30; i++) {
+    const ms = s0 + i * DAYMS, k = isoUTC(ms), tm = ramTimes[k] || {}, d = log[k] || {}, future = ms > today;
+    if (d.Fast) f++; if (d.Taraweeh) t++; if (d.Sadaqah) sd++;
+    rows += '<tr class="' + (ms === today ? "today" : "") + '"><td>' + (i + 1) + (i === 29 ? "*" : "") + "</td><td>" + new Date(ms).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) + "</td><td>" + ft(tm.f) + "</td><td>" + ft(tm.m) + "</td>" +
+      RAMK.map(key => '<td><input type="checkbox" data-rk="' + key + '" data-d="' + k + '" aria-label="' + key + " day " + (i + 1) + '"' + (d[key] ? " checked" : "") + (future ? " disabled" : "") + "></td>").join("") + "</tr>";
+  }
+  $("ramTable").innerHTML = '<table class="rtable"><thead><tr><th>Day</th><th>Date</th><th>Sehri ends</th><th>Iftar</th><th>Roza</th><th>Taraweeh</th><th>Sadaqah</th></tr></thead><tbody>' + rows + "</tbody></table>";
+  const passed = Math.max(0, Math.min(30, Math.floor((today - s0) / DAYMS) + 1));
+  $("ramSum").innerHTML = '<div class="statrow"><div class="stat"><strong>' + f + '</strong><span>Fasts kept' + (passed ? " of " + passed + " days" : "") + '</span></div><div class="stat"><strong>' + t + "</strong><span>Taraweeh nights</span></div><div class=\"stat\"><strong>" + sd + "</strong><span>Days of sadaqah</span></div></div>";
+}
+async function renderRamadanView() {
+  const s0 = ramStartMs(), head = $("ramHead");
+  if (s0 === null) { head.textContent = "Ramadan dates are not available in this browser."; return; }
+  const today = todayMsUTC(), n = Math.round((s0 - today) / DAYMS), hh = hijriToday();
+  head.textContent = n > 0 ? "Ramadan starts in about " + n + (n === 1 ? " day" : " days") + ", around " + new Date(s0).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) + "."
+    : hh.m === 9 ? "Day " + hh.d + " of Ramadan." : "Ramadan has ended. Eid Mubarak, may Allah accept your worship.";
+  renderRamTable();
+  if (state.lat == null) { $("ramTable").insertAdjacentHTML("afterbegin", '<p class="muted">Open Home first so your location is loaded for the times.</p>'); return; }
+  try {
+    const months = new Set(); for (let i = 0; i < 30; i++) { const d = new Date(s0 + i * DAYMS); months.add(d.getUTCFullYear() + "-" + (d.getUTCMonth() + 1)); }
+    for (const ym of months) { const [y, m] = ym.split("-").map(Number); Object.assign(ramTimes, await calMonth(y, m)); }
+    renderRamTable();
+  } catch (e) { setStatus("Could not load the Sehri and Iftar times. Check your internet and try again.", true); }
+}
+$("ramTable").addEventListener("change", e => {
+  const k = e.target.dataset.rk, d = e.target.dataset.d; if (!k) return;
+  const log = loadLog(); log[d] = log[d] || {}; log[d][k] = e.target.checked;
+  saveLog(log); stampDay(d); renderRamTable(); renderChecks(); renderStats();
+});
+$("ramKhatam").addEventListener("click", () => {
+  const s0 = ramStartMs(); const q = quLoad(); q.days = 30; q.start = isoUTC(Math.max(s0 === null ? 0 : s0, todayMsUTC())); quSave(q); quRender();
+  location.hash = "#track"; setTimeout(() => $("quran").scrollIntoView({ block: "start" }), 60);
+});
+$("ramShare").addEventListener("click", async () => {
+  const s0 = ramStartMs(); if (s0 === null || !Object.keys(ramTimes).length) return setStatus("The timetable is not loaded yet. Wait a moment and try again.", true);
+  const c = document.createElement("canvas"); c.width = 1080; c.height = 1560;
+  const g = c.getContext("2d"), serif = "Fraunces, Georgia, serif", sans = "'DM Sans', system-ui, sans-serif";
+  g.fillStyle = "#f4efe6"; g.fillRect(0, 0, 1080, 1560); g.fillStyle = "#1f6b52"; g.fillRect(0, 0, 1080, 14);
+  g.fillStyle = "#1d2b24"; g.font = "700 60px " + serif; g.fillText("Ramadan Timetable", 70, 120);
+  g.fillStyle = "#5d6b63"; g.font = "400 32px " + sans; g.fillText($("place").textContent, 70, 170);
+  g.fillStyle = "#1f6b52"; g.font = "700 30px " + sans; ["Day", "Date", "Sehri ends", "Iftar"].forEach((t, i) => g.fillText(t, [70, 170, 560, 820][i], 250));
+  for (let i = 0; i < 30; i++) {
+    const ms = s0 + i * DAYMS, tm = ramTimes[isoUTC(ms)] || {}, y = 300 + i * 40;
+    if (i % 2 === 0) { g.fillStyle = "#ece6d8"; g.fillRect(50, y - 30, 980, 40); }
+    g.fillStyle = "#1d2b24"; g.font = "500 28px " + sans;
+    g.fillText(String(i + 1), 70, y); g.fillText(new Date(ms).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }), 170, y);
+    g.fillText(ft(tm.f), 560, y); g.fillText(ft(tm.m), 820, y);
+  }
+  g.fillStyle = "#5d6b63"; g.font = "400 26px " + sans; g.fillText("Dates can change by a day with moon sighting. shahbazlakhani.github.io/Prayer-Times-and-Qibla", 70, 1530);
+  const blob = await new Promise(r => c.toBlob(r, "image/png")), file = new File([blob], "ramadan-timetable.png", { type: "image/png" });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "Ramadan timetable" }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+  download("ramadan-timetable.png", blob, "image/png");
+});
+
+// ===== Daily: ayah (alquran.cloud API), dua, tasbeeh =====
+const AYAH_REFS = ["2:45", "2:152", "2:153", "2:186", "2:255", "2:286", "3:139", "3:159", "3:173", "4:103", "9:51", "11:114", "13:28", "14:7", "16:128", "17:23", "18:10", "20:14", "21:87", "25:74", "29:45", "29:69", "33:41", "39:10", "39:53", "40:60", "49:13", "51:56", "65:2", "65:3", "94:5", "94:6"];
+const TASBEEH = [
+  ["سُبْحَانَ اللَّهِ", "Glory be to Allah.", 33, "After each prayer: Bukhari and Muslim"],
+  ["الْحَمْدُ لِلَّهِ", "All praise is for Allah.", 33, "After each prayer: Bukhari and Muslim"],
+  ["اللَّهُ أَكْبَرُ", "Allah is the Greatest.", 34, "After each prayer: Bukhari and Muslim"],
+  ["سُبْحَانَ اللَّهِ وَبِحَمْدِهِ", "Glory be to Allah and praise be to Him.", 100, "Bukhari and Muslim"],
+  ["أَسْتَغْفِرُ اللَّهَ", "I seek forgiveness from Allah.", 100, "Istighfar"],
+  ["لَا إِلَٰهَ إِلَّا اللَّهُ", "There is no god but Allah.", 100, "Dhikr"],
+  ["اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ", "O Allah, send blessings upon Muhammad.", 100, "Durood"],
+  ["لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", "There is no power and no strength except with Allah.", 100, "Bukhari and Muslim"]
+];
+const dayNum = () => { const [Y, M, D] = dayKey().split("-").map(Number); return Math.floor((Date.UTC(Y, M - 1, D) - Date.UTC(Y, 0, 0)) / DAYMS); };
+let dailyMode = "ayah"; const dailyOff = { ayah: 0, dua: 0, tasbeeh: 0 };
+function ayahPool() {
+  const ids = seasonIds();
+  if (ids.includes("ramadan")) return ["2:183", "2:185", "2:186", "97:1", "97:3"];
+  if (ids.includes("jumuah")) return ["62:9"];
+  return AYAH_REFS;
+}
+async function loadAyah(ref) {
+  const key = "pq-ayah-" + ref;
+  try { const c = localStorage.getItem(key); if (c) return JSON.parse(c); } catch (e) {}
+  const j = await (await fetch("https://api.alquran.cloud/v1/ayah/" + ref + "/editions/quran-uthmani,en.sahih")).json();
+  if (j.code !== 200) throw new Error("bad response");
+  const ar = j.data.find(x => x.edition.identifier === "quran-uthmani"), en = j.data.find(x => x.edition.identifier === "en.sahih");
+  const v = { ar: ar.text, en: en.text, name: ar.surah.englishName + " " + ar.surah.number + ":" + ar.numberInSurah };
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {}
+  return v;
+}
+function setTasTarget(n) {
+  tasOpt(n); const t = tasLoad(); t.target = n; t.n = 0; tasSave(t); tasDraw();
+  location.hash = "#track"; setTimeout(() => $("tasbeeh").scrollIntoView({ block: "start" }), 60);
+}
+function renderDaily() {
+  const body = $("dailyBody");
+  document.querySelectorAll(".segd button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === dailyMode)));
+  if (dailyMode === "dua") {
+    const d = DUAS[(dayNum() + dailyOff.dua) % DUAS.length];
+    body.dataset.ref = ""; body.innerHTML = '<p class="duaar" lang="ar" dir="rtl">' + d[0] + "</p><p>" + d[1] + '</p><p class="muted small-note">' + d[2] + "</p>";
+  } else if (dailyMode === "tasbeeh") {
+    const i = (dayNum() + dailyOff.tasbeeh) % TASBEEH.length, t = TASBEEH[i];
+    body.dataset.ref = ""; body.innerHTML = '<p class="duaar" lang="ar" dir="rtl">' + t[0] + "</p><p>" + t[1] + '</p><p class="muted small-note">Suggested count: ' + t[2] + ". " + t[3] + '</p><button type="button" class="small" data-use="' + t[2] + '">Use in counter (' + t[2] + ")</button>";
+  } else {
+    const pool = ayahPool(), ref = pool[(dayNum() + dailyOff.ayah) % pool.length];
+    body.dataset.ref = ref; body.innerHTML = '<p class="muted">Loading the ayah…</p>';
+    loadAyah(ref).then(v => {
+      if (dailyMode !== "ayah" || body.dataset.ref !== ref) return;
+      body.innerHTML = '<p class="duaar" lang="ar" dir="rtl">' + v.ar + "</p><p>" + v.en + '</p><p class="muted small-note">Quran ' + v.name + "</p>";
+    }).catch(() => { if (dailyMode === "ayah" && body.dataset.ref === ref) body.innerHTML = '<p class="muted">The ayah could not be loaded. Check your internet and try Next.</p>'; });
+  }
+}
+document.querySelectorAll(".segd button").forEach(b => b.addEventListener("click", () => { dailyMode = b.dataset.m; renderDaily(); }));
+$("duaNext").addEventListener("click", () => { dailyOff[dailyMode]++; renderDaily(); });
+$("dailyBody").addEventListener("click", e => { const n = e.target.dataset.use; if (n) setTasTarget(Number(n)); });
+renderSeasons(); renderDaily();
