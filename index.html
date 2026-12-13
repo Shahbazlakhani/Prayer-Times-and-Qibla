@@ -20,7 +20,7 @@
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <svg class="logo" width="36" height="36" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="#1f6b52"/><circle cx="24" cy="24" r="14" fill="none" stroke="#f4efe6" stroke-width="2.5"/><polygon points="28.65,14.03 24.65,27.34 21.03,25.64" fill="#f0b35c"/><circle cx="24" cy="24" r="1.8" fill="#f4efe6"/></svg>
+      <svg class="logo" width="36" height="36" viewBox="0 0 48 48" aria-hidden="true"><defs><mask id="lm"><rect width="48" height="48" fill="#fff"/><circle cx="28" cy="21" r="10.5" fill="#000"/></mask></defs><rect width="48" height="48" rx="12" fill="#1f6b52"/><circle cx="23" cy="24" r="13" fill="#f4efe6" mask="url(#lm)"/><polygon points="33,19 34.2,22.2 37.6,22.4 35,24.5 35.9,27.8 33,26 30.1,27.8 31,24.5 28.4,22.4 31.8,22.2" fill="#f0b35c"/></svg>
       <h1>Prayer Times</h1>
     </div>
     <button type="button" id="locBtn" class="locbtn" aria-expanded="false" aria-controls="finder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="place">Finding location…</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -56,16 +56,6 @@
       <p class="muted small-note">Your location is found automatically. The calculation method is chosen for your country. Fiqh changes Asr (Hanafi is later) and, for Shia, the Fajr, Maghrib and Isha timings.</p>
     </section>
 
-    <aside id="askCard" class="askcard" hidden>
-      <p id="askText"></p>
-      <div class="actions">
-        <button type="button" id="askYes" class="small">Yes, I prayed</button>
-        <button type="button" id="askLater" class="ghost small">Not yet</button>
-        <button type="button" id="askMissed" class="ghost small">I missed it</button>
-      </div>
-    </aside>
-
-    <div id="seasonBody"></div>
 
     <main class="grid">
       <section class="times">
@@ -76,16 +66,31 @@
           </div>
           <div id="nextName" class="nextname">Next prayer</div>
         </div>
-        <ul id="list"></ul>
-        <button type="button" id="fmt" class="ghost small">Switch to 12-hour clock</button>
-        <div class="alerts">
-          <label class="switch"><input type="checkbox" id="alertOn"> Alert me at prayer time</label>
-          <button type="button" id="alertTest" class="ghost small">Test alert</button>
-          <p class="muted small-note">Plays a chime and shows a notification while the app is open. Phones may stop it once the app is closed.</p>
+        <div class="today">
+          <h2>Today</h2>
+          <span id="todayCount" class="muted">0 of 5</span>
+          <div class="dots" id="todayDots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         </div>
+        <aside id="askCard" class="askcard" hidden>
+        <p id="askText"></p>
+        <div class="actions">
+        <button type="button" id="askYes" class="small">Yes, I prayed</button>
+        <button type="button" id="askLater" class="ghost small">Not yet</button>
+        <button type="button" id="askMissed" class="ghost small">I missed it</button>
+      </div>
+        </aside>
+        <ul id="list"></ul>
       </section>
 
-      <section class="qibla">
+      <div id="seasonBody"></div>
+
+      <section class="events" id="ramadan" hidden>
+        <h2>Ramadan</h2>
+        <div id="ramBody"></div>
+      </section>
+
+      <details class="fold qibla" id="foldQibla">
+        <summary>Qibla compass</summary>
         <svg id="compass" viewBox="0 0 240 240" role="img" aria-label="Qibla compass">
           <path class="cp" d="M120 2 l8 14 h-16z"/>
           <g id="dial">
@@ -104,10 +109,10 @@
         <p class="angle"><span id="deg">--</span>° from north to the Kaaba</p>
         <button type="button" id="sensor" class="ghost small">Use phone compass</button>
         <p class="muted small-note" id="hint">On a laptop the needle shows the fixed bearing from north. On a phone, tap the button and hold it flat.</p>
-      </section>
+      </details>
 
-      <section class="events dua">
-        <h2>Daily</h2>
+      <details class="fold events dua" id="foldDaily">
+        <summary>Ayah, dua and tasbeeh of the day</summary>
         <div class="segd" role="group" aria-label="Daily reminder">
           <button type="button" data-m="ayah" class="ghost small" aria-pressed="true">Ayah</button>
           <button type="button" data-m="dua" class="ghost small">Dua</button>
@@ -116,15 +121,10 @@
         <div id="dailyBody"></div>
         <button type="button" id="duaNext" class="ghost small">Next</button>
         <p class="muted small-note">Please check the wording with a trusted source before you share it. Ayah text and translation (Sahih International) come from alquran.cloud.</p>
-      </section>
+      </details>
 
-      <section class="events" id="ramadan" hidden>
-        <h2>Ramadan</h2>
-        <div id="ramBody"></div>
-      </section>
-
-      <section class="events">
-        <h2>Upcoming Islamic events</h2>
+      <details class="fold events" id="foldEvents">
+        <summary>Upcoming Islamic events</summary>
         <label class="datepick">Moon sighting adjustment
           <select id="hijriAdj">
             <option value="0">None (Saudi Umm al-Qura calendar)</option>
@@ -132,9 +132,20 @@
             <option value="-1">-1 day</option>
           </select>
         </label>
+        <label class="switch"><input type="checkbox" id="evCustom" checked> Show events that scholars differ about</label>
         <div id="evBody"></div>
         <p class="muted small-note">Dates follow the Umm al-Qura calendar. The real date depends on moon sighting in your country and can differ by a day, so confirm Ramadan and Eid with your local announcement.</p>
-      </section>
+      </details>
+
+      <details class="fold events" id="foldClock">
+        <summary>Clock and prayer alerts</summary>
+        <button type="button" id="fmt" class="ghost small">Switch to 12-hour clock</button>
+        <div class="alerts">
+          <label class="switch"><input type="checkbox" id="alertOn"> Alert me at prayer time</label>
+          <button type="button" id="alertTest" class="ghost small">Test alert</button>
+          <p class="muted small-note">Plays a chime and shows a notification while the app is open. Phones may stop it once the app is closed.</p>
+        </div>
+      </details>
     </main>
   </div>
 
@@ -313,6 +324,31 @@
   </div>
 </div>
 
+<dialog id="welcome">
+  <div class="wstep" data-w="1">
+    <h2>Welcome</h2>
+    <p>Allow your location so the app can find your prayer times and the Qibla. Your location stays on your phone.</p>
+    <div class="actions"><button type="button" id="wLoc">Use my location</button><button type="button" id="wCity" class="ghost">I will type my city</button></div>
+  </div>
+  <div class="wstep" data-w="2" hidden>
+    <h2>Your fiqh</h2>
+    <p>This changes Asr and, for Shia, the Fajr, Maghrib and Isha timings.</p>
+    <select id="wFiqh">
+      <option value="auto">Choose for me, by my country</option>
+      <option value="hanafi">Sunni - Hanafi</option>
+      <option value="shafi">Sunni - Shafi, Maliki, Hanbali</option>
+      <option value="ahlehadith">Ahl-e-Hadith</option>
+      <option value="shia">Shia - Ithna Ashari (Jafari)</option>
+    </select>
+    <div class="actions"><button type="button" id="wNext2">Next</button></div>
+  </div>
+  <div class="wstep" data-w="3" hidden>
+    <h2>Keep it on your phone</h2>
+    <p>Add the app to your home screen. It opens full screen and works offline.</p>
+    <div class="actions"><button type="button" id="wInstall">Install app</button><button type="button" id="wDone" class="ghost">Done</button></div>
+  </div>
+  <p class="wdots" aria-hidden="true"><i class="on"></i><i></i><i></i></p>
+</dialog>
 <dialog id="instHelp">
   <h2>Run as an app</h2>
   <ol id="instSteps"></ol>
@@ -320,8 +356,9 @@
   <button type="button" id="instClose" class="small">Got it</button>
 </dialog>
 <div id="toast" class="toast" role="status" hidden></div>
-<script src="script.js"></script>
+<script src="content.js"></script>
 <script src="support.js"></script>
+<script src="script.js"></script>
 <script type="module" src="sync.js"></script>
 </body>
 </html>

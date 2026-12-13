@@ -19,6 +19,7 @@ Daily prayer times for any city, a live countdown to the next prayer, and a Qibl
 - Tracking dashboard: today, streak, 30-day completion, best streak, a 30-day heatmap and per-prayer bars
 - Mark any past day too, and get a monthly report (totals, streak, most missed prayer) you can print or save as PDF
 - "Support us" button that opens WhatsApp (edit `support.js` with your number)
+- One-tap prayer ticks right in the prayer list, a short Home with folded extras, crescent app icon, and a first-run welcome guide
 - Seasonal cards that appear and disappear by the Hijri date (Ramadan, Eid, Ashura, Ayyam-e-Beez, first days of Dhul Hijjah, Friday), and a Ramadan tab with a Sehri/Iftar timetable and planner
 - Daily ayah (alquran.cloud API), dua and tasbeeh that fills the counter
 - "Did you pray?" card, Quran reading tracker, and a calendar file (.ics) with prayer alarms
@@ -26,6 +27,9 @@ Daily prayer times for any city, a live countdown to the next prayer, and a Qibl
 - Installable as a mobile app (PWA) that opens full screen and works offline with the last loaded times
 - Responsive layout for phones, tablets and desktop
 - Qibla bearing calculated from the Kaaba coordinates, with a live phone compass
+
+## Content accuracy
+All religious text is in `content.js`. Quran text is fetched from the alquran.cloud API by reference and is never typed by hand. A hadith or dua is added only after it has been checked against a source (for example sunnah.com), and the source is shown next to it. Cards have a "Report an error" link.
 
 ## Tech
 HTML, CSS and vanilla JavaScript. Times come from the free [Aladhan API](https://aladhan.com/prayer-times-api). No API key and no backend.

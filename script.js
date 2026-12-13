@@ -3,6 +3,8 @@ const PRAYERS = [["Fajr","الفجر"],["Sunrise","الشروق"],["Dhuhr","ال
 const KAABA = { lat: 21.4225, lng: 39.8262 };
 const state = { times: null, tz: null, qibla: 0, heading: null, hour12: false };
 let insDays = 30;
+let lastNext = null;
+let wStep = 1, wLocAsked = false;
 const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
 
 // Bearing from your location to the Kaaba, in degrees from north
@@ -97,11 +99,16 @@ function refresh() {
   if (s.mode === "auto" && s.lat != null) byCoords(s.lat, s.lng, s.label); else byCity();
 }
 
+const CHECK_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function renderList() {
-  $("list").innerHTML = PRAYERS.map(([n, ar]) =>
-    '<li id="row-' + n + '" class="' + (n === "Sunrise" ? "sun" : "") + '"><span class="en">' + n + '</span><span class="arn">' + ar + '</span><span class="t">' + fmtTime(state.times[n]) + "</span></li>").join("");
+  $("list").innerHTML = PRAYERS.map(([n, ar]) => {
+    const fard = n !== "Sunrise";
+    return '<li id="row-' + n + '" class="' + (fard ? "" : "sun") + '">' +
+      (fard ? '<button type="button" class="tick" data-tick="' + n + '" aria-label="Mark ' + n + ' as prayed" aria-pressed="false">' + CHECK_SVG + "</button>" : '<span class="tickspace"></span>') +
+      '<span class="en">' + n + '<small id="sub-' + n + '"></small></span><span class="arn">' + ar + '</span><span class="t">' + fmtTime(state.times[n]) + "</span></li>";
+  }).join("");
+  paintRows(nowSec(state.tz));
 }
-
 function tick() {
   if (lastDay && dayKey() !== lastDay) { trackDay = null; renderChecks(); renderStats(); renderEvents(); renderSeasons(); renderDaily(); }
   if (!state.times) return;
@@ -117,6 +124,7 @@ function tick() {
   const prog = Math.min(Math.max((now - prevAt) / (now + diff - prevAt), 0), 1);
   $("ringP").style.strokeDashoffset = 603.2 * (1 - prog);
   PRAYERS.forEach(([n]) => { const r = $("row-" + n); if (r) r.classList.toggle("past", toSec(state.times[n]) <= now); });
+  lastNext = { n: next, at: now + diff }; paintRows(now);
   document.querySelectorAll("li").forEach(li => li.classList.remove("next-row"));
   const row = $("row-" + next); if (row) row.classList.add("next-row");
   $("nextName").textContent = "Next: " + next + " at " + fmtTime(state.times[next]);
@@ -203,7 +211,7 @@ function renderStats() {
     html += '<div class="wk"><span class="d">' + k.slice(5) + "</span>" + FARD.map(n => '<span class="cell"><span class="dot' + (day[n] ? " on" : "") + '" title="' + n + '"></span></span>').join("") + "</div>";
   }
   $("week").innerHTML = html;
-  renderReport(); renderInsights(); renderAsk();
+  renderReport(); renderInsights(); renderAsk(); if (state.times) paintRows(nowSec(state.tz));
 }
 function download(name, text, type) {
   const a = document.createElement("a");
@@ -258,7 +266,7 @@ const s0 = saved();
 if (s0.f) $("fiqh").value = s0.f;
 renderChecks(); renderStats();
 if (s0.mode === "city" && s0.city) { $("city").value = s0.city; $("country").value = s0.country || ""; byCity(); }
-else autoLocate();
+else if (firstRun()) showWelcome(); else autoLocate();
 setInterval(tick, 1000);
 
 
@@ -278,18 +286,7 @@ function showView() {
 window.addEventListener("hashchange", showView);
 
 // Upcoming Islamic events (Hijri month, day)
-const EVENTS = [
-  ["Islamic New Year", 1, 1],
-  ["Day of Ashura", 1, 10],
-  ["Mawlid, Eid Milad un Nabi (12 Rabi al-Awwal)", 3, 12],
-  ["Isra and Mi'raj", 7, 27, "Observed on the night before this date."],
-  ["Mid-Sha'ban, Shab-e-Barat", 8, 15, "Observed on the night before this date."],
-  ["First day of Ramadan", 9, 1, "Taraweeh starts the evening before."],
-  ["Laylat al-Qadr (27th night, traditional)", 9, 27, "Observed on the night before this date. It is also sought on the other odd nights of the last 10 days."],
-  ["Eid al-Fitr", 10, 1],
-  ["Day of Arafah", 12, 9],
-  ["Eid al-Adha", 12, 10]
-];
+const EVENTS = CONTENT.events;
 const HF = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "numeric", timeZone: "UTC" });
 const hijri = ms => {
   const p = HF.formatToParts(new Date(ms));
@@ -297,12 +294,12 @@ const hijri = ms => {
   return [g("month"), g("day")];
 };
 function upcomingEvents() {
-  const adj = +$("hijriAdj").value;
+  const adj = +$("hijriAdj").value, showCustom = $("evCustom").checked;
   const [Y, M, D] = dayKey().split("-").map(Number);
   const t0 = Date.UTC(Y, M - 1, D), out = [];
   for (let i = -3; i <= 400; i++) {
     const [m, d] = hijri(t0 + i * 86400000 + 43200000);
-    EVENTS.forEach(([name, em, ed, note]) => { if (m === em && d === ed) out.push({ name, note, ms: t0 + (i + adj) * 86400000 }); });
+    EVENTS.forEach(([name, em, ed, note, custom]) => { if (m === em && d === ed && (showCustom || !custom)) out.push({ name, note, custom, ms: t0 + (i + adj) * 86400000 }); });
   }
   return out.filter(e => e.ms >= t0).sort((a, b) => a.ms - b.ms).slice(0, 8).map(e => Object.assign(e, { days: Math.round((e.ms - t0) / 86400000) }));
 }
@@ -320,6 +317,8 @@ function renderEvents() {
     (f.note ? '<p class="muted small-note">' + f.note + "</p>" : "") + "</div></div>" +
     '<ul class="evlist">' + evs.slice(1).map(e => "<li>" + chip(e.ms) + '<span class="en">' + e.name + '<small class="when">' + fmtDate(e.ms) + '</small></span><span class="t">' + whenText(e.days) + "</span></li>").join("") + "</ul>";
 }
+try { $("evCustom").checked = localStorage.getItem("pq-evc") !== "0"; } catch (e) {}
+$("evCustom").addEventListener("change", () => { try { localStorage.setItem("pq-evc", $("evCustom").checked ? "1" : "0"); } catch (e) {} renderEvents(); });
 try { const a = localStorage.getItem("pq-adj"); if (a !== null) $("hijriAdj").value = a; } catch (e) {}
 $("hijriAdj").addEventListener("change", () => { try { localStorage.setItem("pq-adj", $("hijriAdj").value); } catch (e) {} renderEvents(); renderSeasons(); renderDaily(); });
 showView(); renderEvents();
@@ -573,18 +572,6 @@ $("tasReset").addEventListener("click", () => { const t = tasLoad(); tasSave({ n
 tasDraw();
 
 // Dua of the day
-const DUAS = [
-  ["رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ", "Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.", "Quran 2:201"],
-  ["رَبِّ زِدْنِي عِلْمًا", "My Lord, increase me in knowledge.", "Quran 20:114"],
-  ["رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي", "My Lord, expand my chest for me and make my task easy for me.", "Quran 20:25-26"],
-  ["رَبَّنَا ظَلَمْنَا أَنفُسَنَا وَإِن لَّمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ", "Our Lord, we have wronged ourselves. If You do not forgive us and have mercy on us, we will surely be among the losers.", "Quran 7:23"],
-  ["حَسْبِيَ اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ", "Allah is enough for me. There is no god but Him. In Him I place my trust, and He is the Lord of the Mighty Throne.", "Quran 9:129"],
-  ["اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ", "O Allah, help me to remember You, thank You, and worship You well.", "Abu Dawud"],
-  ["لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", "There is no power and no strength except with Allah.", "Bukhari and Muslim"],
-  ["سُبْحَانَ اللَّهِ وَبِحَمْدِهِ سُبْحَانَ اللَّهِ الْعَظِيمِ", "Glory be to Allah and praise be to Him. Glory be to Allah, the Almighty.", "Bukhari and Muslim"],
-  ["اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ الْعَفْوَ فَاعْفُ عَنِّي", "O Allah, You are the Pardoner and You love to pardon, so pardon me.", "Tirmidhi"],
-  ["رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً إِنَّكَ أَنتَ الْوَهَّابُ", "Our Lord, do not let our hearts deviate after You have guided us, and grant us mercy from Yourself. You are the Giver.", "Quran 3:8"]
-];
 
 // "Did you pray?" card: asks about the latest prayer time that has passed and is not ticked
 const askSkip = (() => { try { return JSON.parse(sessionStorage.getItem("pq-ask") || "{}"); } catch (e) { return {}; } })();
@@ -710,20 +697,19 @@ function ramStartMs() {
 }
 const SEASON_NOTE = '<p class="muted small-note">The date can change by a day with moon sighting.</p>';
 const sToggle = (k, label, day) => '<label class="chk"><input type="checkbox" data-sk="' + k + '"' + (day[k] ? " checked" : "") + "><span>" + label + "</span></label>";
+const reportLink = what => (typeof SUPPORT_WHATSAPP === "string" && !/X/.test(SUPPORT_WHATSAPP))
+  ? '<p class="small-note"><a class="rep" target="_blank" rel="noopener" href="https://wa.me/' + SUPPORT_WHATSAPP + "?text=" + encodeURIComponent("Prayer Times app: please check this content: " + what) + '">Report an error in this</a></p>' : "";
 function seasonCard(id, day, h) {
-  const list = items => "<ul class=\"sl\">" + items.map(x => "<li>" + x + "</li>").join("") + "</ul>";
+  const c = CONTENT.seasons[id]; if (!c) return "";
+  let text = c.text ? c.text.replace("{d}", h.d) : "";
   if (id === "preRamadan") {
     const s0 = ramStartMs(), n = s0 === null ? null : Math.round((s0 - todayMsUTC()) / DAYMS);
-    return "<h3>Ramadan is coming</h3><p>" + (n === null ? "Get ready for Ramadan." : n <= 0 ? "Ramadan is about to begin." : "Ramadan starts in about " + n + (n === 1 ? " day" : " days") + ".") + ' Plan your Quran reading and look at the timetable.</p><a class="btn" href="#ramadan">Open Ramadan planner</a>' + SEASON_NOTE;
+    text = (n === null ? "Get ready for Ramadan." : n <= 0 ? "Ramadan is about to begin." : "Ramadan starts in about " + n + (n === 1 ? " day" : " days") + ".") + " " + c.text;
   }
-  if (id === "ramadan") return "<h3>Ramadan Mubarak</h3><p>Day " + h.d + ' of Ramadan.</p><div class="checks">' + sToggle("Fast", "I am fasting today", day) + sToggle("Taraweeh", "Taraweeh", day) + sToggle("Sadaqah", "Sadaqah", day) + '</div><a class="btn" href="#ramadan">Open Ramadan planner</a>';
-  if (id === "eidFitr") return "<h3>Eid Mubarak</h3>" + list(["Pay Sadaqat al-Fitr before the Eid prayer if you have not yet.", "Eat something, preferably dates, before you leave for the Eid prayer.", "Say the takbeer on the way to the prayer.", "Greet others: Taqabbal Allahu minna wa minkum."]) + SEASON_NOTE;
-  if (id === "eidAdha") return "<h3>Eid al-Adha Mubarak</h3>" + list(["Say the takbeer during these days.", "Qurbani is offered after the Eid prayer.", "Fasting is not allowed on Eid day and the days of Tashreeq (11 to 13 Dhul Hijjah)."]) + SEASON_NOTE;
-  if (id === "dhulhijjah") return "<h3>The first days of Dhul Hijjah</h3><p>These are among the best days for good deeds. Fasting is recommended, especially the Day of Arafah on the 9th for those who are not performing Hajj.</p>" + SEASON_NOTE;
-  if (id === "ashura") return "<h3>Ashura</h3><p>It is recommended to fast on the 10th of Muharram together with the 9th (or the 11th).</p><div class=\"checks\">" + sToggle("Fast", "I am fasting today", day) + "</div>" + SEASON_NOTE;
-  if (id === "beez") return "<h3>Ayyam-e-Beez</h3><p>The 13th, 14th and 15th of each Hijri month are recommended days of fasting. Today is the " + h.d + "th.</p><div class=\"checks\">" + sToggle("Fast", "I am fasting today", day) + "</div>" + SEASON_NOTE;
-  if (id === "jumuah") return "<h3>Jumu'ah Mubarak</h3><div class=\"checks\">" + sToggle("JKahf", "Read Surah Al-Kahf", day) + sToggle("JDurood", "Send durood on the Prophet", day) + sToggle("JEarly", "Go to Jumu'ah early", day) + "</div>";
-  return "";
+  return "<h3>" + c.title + "</h3>" + (text ? "<p>" + text + "</p>" : "") +
+    (c.items ? '<ul class="sl">' + c.items.map(x => "<li>" + x + "</li>").join("") + "</ul>" : "") +
+    (c.toggles ? '<div class="checks">' + c.toggles.map(([k, l]) => sToggle(k, l, day)).join("") + "</div>" : "") +
+    (c.link ? '<a class="btn" href="#ramadan">Open Ramadan planner</a>' : "") + SEASON_NOTE + (c.items || c.text ? reportLink(c.title) : "");
 }
 const SEASON_ORDER = ["eidFitr", "eidAdha", "ramadan", "preRamadan", "dhulhijjah", "ashura", "beez", "jumuah"];
 function renderSeasons() {
@@ -810,24 +796,13 @@ $("ramShare").addEventListener("click", async () => {
 });
 
 // ===== Daily: ayah (alquran.cloud API), dua, tasbeeh =====
-const AYAH_REFS = ["2:45", "2:152", "2:153", "2:186", "2:255", "2:286", "3:139", "3:159", "3:173", "4:103", "9:51", "11:114", "13:28", "14:7", "16:128", "17:23", "18:10", "20:14", "21:87", "25:74", "29:45", "29:69", "33:41", "39:10", "39:53", "40:60", "49:13", "51:56", "65:2", "65:3", "94:5", "94:6"];
-const TASBEEH = [
-  ["سُبْحَانَ اللَّهِ", "Glory be to Allah.", 33, "After each prayer: Bukhari and Muslim"],
-  ["الْحَمْدُ لِلَّهِ", "All praise is for Allah.", 33, "After each prayer: Bukhari and Muslim"],
-  ["اللَّهُ أَكْبَرُ", "Allah is the Greatest.", 34, "After each prayer: Bukhari and Muslim"],
-  ["سُبْحَانَ اللَّهِ وَبِحَمْدِهِ", "Glory be to Allah and praise be to Him.", 100, "Bukhari and Muslim"],
-  ["أَسْتَغْفِرُ اللَّهَ", "I seek forgiveness from Allah.", 100, "Istighfar"],
-  ["لَا إِلَٰهَ إِلَّا اللَّهُ", "There is no god but Allah.", 100, "Dhikr"],
-  ["اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ", "O Allah, send blessings upon Muhammad.", 100, "Durood"],
-  ["لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ", "There is no power and no strength except with Allah.", 100, "Bukhari and Muslim"]
-];
 const dayNum = () => { const [Y, M, D] = dayKey().split("-").map(Number); return Math.floor((Date.UTC(Y, M - 1, D) - Date.UTC(Y, 0, 0)) / DAYMS); };
 let dailyMode = "ayah"; const dailyOff = { ayah: 0, dua: 0, tasbeeh: 0 };
 function ayahPool() {
   const ids = seasonIds();
-  if (ids.includes("ramadan")) return ["2:183", "2:185", "2:186", "97:1", "97:3"];
-  if (ids.includes("jumuah")) return ["62:9"];
-  return AYAH_REFS;
+  if (ids.includes("ramadan")) return CONTENT.ayahRamadan;
+  if (ids.includes("jumuah")) return CONTENT.ayahFriday;
+  return CONTENT.ayahRefs;
 }
 async function loadAyah(ref) {
   const key = "pq-ayah-" + ref;
@@ -843,25 +818,80 @@ function setTasTarget(n) {
   tasOpt(n); const t = tasLoad(); t.target = n; t.n = 0; tasSave(t); tasDraw();
   location.hash = "#track"; setTimeout(() => $("tasbeeh").scrollIntoView({ block: "start" }), 60);
 }
+function dailyBlock(ar, en, src, what, extra) {
+  return '<p class="duaar" lang="ar" dir="rtl">' + ar + "</p><p>" + en + '</p><p class="muted small-note">' + src + "</p>" + (extra || "") + reportLink(what);
+}
 function renderDaily() {
-  const body = $("dailyBody");
+  const body = $("dailyBody"), off = dailyOff[dailyMode]; body.dataset.ref = "";
   document.querySelectorAll(".segd button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === dailyMode)));
+  const fromApi = (ref, label, what) => {
+    body.dataset.ref = label + ref; body.innerHTML = '<p class="muted">Loading from the Quran API…</p>';
+    loadAyah(ref).then(v => { if (body.dataset.ref === label + ref) body.innerHTML = dailyBlock(v.ar, v.en, "Quran " + v.name + " (Sahih International)", what + " Quran " + v.name); })
+      .catch(() => { if (body.dataset.ref === label + ref) body.innerHTML = '<p class="muted">This could not be loaded. Check your internet and press Next.</p>'; });
+  };
   if (dailyMode === "dua") {
-    const d = DUAS[(dayNum() + dailyOff.dua) % DUAS.length];
-    body.dataset.ref = ""; body.innerHTML = '<p class="duaar" lang="ar" dir="rtl">' + d[0] + "</p><p>" + d[1] + '</p><p class="muted small-note">' + d[2] + "</p>";
+    const d = CONTENT.duas[(dayNum() + off) % CONTENT.duas.length];
+    if (d.q) fromApi(d.q, "d", "Dua:"); else body.innerHTML = dailyBlock(d.ar, d.en, d.src, "Dua: " + d.src);
   } else if (dailyMode === "tasbeeh") {
-    const i = (dayNum() + dailyOff.tasbeeh) % TASBEEH.length, t = TASBEEH[i];
-    body.dataset.ref = ""; body.innerHTML = '<p class="duaar" lang="ar" dir="rtl">' + t[0] + "</p><p>" + t[1] + '</p><p class="muted small-note">Suggested count: ' + t[2] + ". " + t[3] + '</p><button type="button" class="small" data-use="' + t[2] + '">Use in counter (' + t[2] + ")</button>";
+    const t = CONTENT.tasbeeh[(dayNum() + off) % CONTENT.tasbeeh.length];
+    body.innerHTML = dailyBlock(t.ar, t.en, "Suggested count: " + t.n + ". " + t.src, "Tasbeeh: " + t.en, '<button type="button" class="small" data-use="' + t.n + '">Use in counter (' + t.n + ")</button>");
   } else {
-    const pool = ayahPool(), ref = pool[(dayNum() + dailyOff.ayah) % pool.length];
-    body.dataset.ref = ref; body.innerHTML = '<p class="muted">Loading the ayah…</p>';
-    loadAyah(ref).then(v => {
-      if (dailyMode !== "ayah" || body.dataset.ref !== ref) return;
-      body.innerHTML = '<p class="duaar" lang="ar" dir="rtl">' + v.ar + "</p><p>" + v.en + '</p><p class="muted small-note">Quran ' + v.name + "</p>";
-    }).catch(() => { if (dailyMode === "ayah" && body.dataset.ref === ref) body.innerHTML = '<p class="muted">The ayah could not be loaded. Check your internet and try Next.</p>'; });
+    const pool = ayahPool(); fromApi(pool[(dayNum() + off) % pool.length], "a", "Ayah:");
   }
 }
 document.querySelectorAll(".segd button").forEach(b => b.addEventListener("click", () => { dailyMode = b.dataset.m; renderDaily(); }));
 $("duaNext").addEventListener("click", () => { dailyOff[dailyMode]++; renderDaily(); });
 $("dailyBody").addEventListener("click", e => { const n = e.target.dataset.use; if (n) setTasTarget(Number(n)); });
 renderSeasons(); renderDaily();
+
+// ===== v5: one-tap ticks in the prayer list =====
+const humanLeft = sec => { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? h + "h " + m + "m" : m ? m + "m" : "under 1m"; };
+function paintRows(now) {
+  if (!state.times || !$("list").children.length) return;
+  const day = loadLog()[dayKey()] || {}; let done = 0;
+  FARD.forEach(n => {
+    const b = document.querySelector('[data-tick="' + n + '"]'); if (!b) return;
+    const passed = toSec(state.times[n]) <= now, isDone = !!day[n]; if (isDone) done++;
+    b.classList.toggle("done", isDone); b.classList.toggle("miss", passed && !isDone);
+    b.setAttribute("aria-pressed", String(isDone)); b.disabled = !passed && !isDone;
+    const sub = $("sub-" + n);
+    const t = isDone ? "" : passed ? "Tap the circle after you pray" : (lastNext && lastNext.n === n) ? "Next, in " + humanLeft(Math.max(0, lastNext.at - now)) : "";
+    if (sub && sub.textContent !== t) sub.textContent = t;
+  });
+  $("todayCount").textContent = done + " of 5";
+  [...$("todayDots").children].forEach((d, i) => d.classList.toggle("on", i < done));
+}
+$("list").addEventListener("click", e => {
+  const b = e.target.closest(".tick"); if (!b || b.disabled) return;
+  const n = b.dataset.tick, log = loadLog(), k = dayKey();
+  log[k] = log[k] || {}; log[k][n] = !log[k][n];
+  saveLog(log); stampDay(k); renderChecks(); renderStats(); renderAsk();
+  const nb = document.querySelector('[data-tick="' + n + '"]');
+  if (nb) { nb.classList.remove("pop"); void nb.offsetWidth; nb.classList.add("pop"); }
+  try { navigator.vibrate && navigator.vibrate(12); } catch (err) {}
+});
+if (window.matchMedia("(min-width:860px)").matches) document.querySelectorAll("details.fold").forEach(d => { d.open = true; });
+
+// ===== v5: first-run welcome =====
+function firstRun() { try { return !localStorage.getItem("pq-welcome") && !saved().mode; } catch (e) { return false; } }
+function wShow(n) {
+  wStep = n;
+  document.querySelectorAll("#welcome .wstep").forEach(x => { x.hidden = Number(x.dataset.w) !== n; });
+  [...document.querySelectorAll("#welcome .wdots i")].forEach((d, i) => d.classList.toggle("on", i === n - 1));
+}
+function showWelcome() { const d = $("welcome"); wShow(1); if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
+function wFinish() {
+  try { localStorage.setItem("pq-welcome", "1"); } catch (e) {}
+  if (!wLocAsked) { wLocAsked = true; autoLocate(); }
+  const d = $("welcome"); if (d.close) d.close(); else d.removeAttribute("open");
+}
+$("wLoc").addEventListener("click", () => { wLocAsked = true; autoLocate(); wShow(2); });
+$("wCity").addEventListener("click", () => { wLocAsked = true; showFinder(true); wShow(2); });
+$("wNext2").addEventListener("click", () => {
+  const v = $("wFiqh").value;
+  if (v !== "auto") { $("fiqh").value = v; savePq({ manual: true, f: v }); if (state.times) refresh(); }
+  wShow(3);
+});
+$("wInstall").addEventListener("click", () => { installClick(); });
+$("wDone").addEventListener("click", wFinish);
+$("welcome").addEventListener("close", () => { try { localStorage.setItem("pq-welcome", "1"); } catch (e) {} if (!wLocAsked) { wLocAsked = true; autoLocate(); } });
