@@ -1,5 +1,5 @@
 // Bump CACHE (v1 -> v2) whenever you upload new versions of the files.
-const CACHE = "pq-v18";
+const CACHE = "pq-v19";
 const SHELL = ["./", "index.html", "style.css", "script.js", "support.js", "manifest.json", "icon-192.png", "icon-512.png", "sync.js", "merge.js", "firebase-config.js", "content.js"];
 
 self.addEventListener("install", e => {

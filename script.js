@@ -1,4 +1,11 @@
 const $ = id => document.getElementById(id);
+// If content.js did not load, the app still works and shows a clear message instead of freezing.
+const CONTENT_OK = typeof CONTENT !== "undefined";
+const CT = CONTENT_OK ? CONTENT : { duas: [], tasbeeh: [], ayahRefs: [], ayahRamadan: [], ayahFriday: [], events: [], seasons: {} };
+window.addEventListener("error", e => {
+  const el = document.getElementById("status");
+  if (el && !el.textContent) { el.textContent = "Something went wrong (" + (e.message || "script error") + "). Please refresh. If it continues, send a screenshot."; el.classList.add("err"); }
+});
 const PRAYERS = [["Fajr","الفجر"],["Sunrise","الشروق"],["Dhuhr","الظهر"],["Asr","العصر"],["Maghrib","المغرب"],["Isha","العشاء"]];
 const KAABA = { lat: 21.4225, lng: 39.8262 };
 const state = { times: null, tz: null, qibla: 0, heading: null, hour12: false };
@@ -286,7 +293,7 @@ function showView() {
 window.addEventListener("hashchange", showView);
 
 // Upcoming Islamic events (Hijri month, day)
-const EVENTS = CONTENT.events;
+const EVENTS = CT.events;
 const HF = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "numeric", timeZone: "UTC" });
 const hijri = ms => {
   const p = HF.formatToParts(new Date(ms));
@@ -313,6 +320,7 @@ function renderEvents() {
   } catch (e) { $("evBody").innerHTML = '<p class="muted">Event dates are not supported in this browser.</p>'; return; }
   const chip = (ms, big) => '<div class="chip' + (big ? " big" : "") + '"><b>' + new Date(ms).getUTCDate() + "</b><span>" + new Date(ms).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }) + "</span></div>";
   const f = evs[0];
+  if (!f) { $("evBody").innerHTML = '<p class="muted">No events to show.</p>'; return; }
   $("evBody").innerHTML = '<div class="evnext">' + chip(f.ms, true) + '<div><div class="evname">' + f.name + '</div><div class="evdays">' + whenText(f.days) + '</div><div class="muted">' + fmtDate(f.ms) + "</div>" +
     (f.note ? '<p class="muted small-note">' + f.note + "</p>" : "") + "</div></div>" +
     '<ul class="evlist">' + evs.slice(1).map(e => "<li>" + chip(e.ms) + '<span class="en">' + e.name + '<small class="when">' + fmtDate(e.ms) + '</small></span><span class="t">' + whenText(e.days) + "</span></li>").join("") + "</ul>";
@@ -700,7 +708,7 @@ const sToggle = (k, label, day) => '<label class="chk"><input type="checkbox" da
 const reportLink = what => (typeof SUPPORT_WHATSAPP === "string" && !/X/.test(SUPPORT_WHATSAPP))
   ? '<p class="small-note"><a class="rep" target="_blank" rel="noopener" href="https://wa.me/' + SUPPORT_WHATSAPP + "?text=" + encodeURIComponent("Prayer Times app: please check this content: " + what) + '">Report an error in this</a></p>' : "";
 function seasonCard(id, day, h) {
-  const c = CONTENT.seasons[id]; if (!c) return "";
+  const c = CT.seasons[id]; if (!c) return "";
   let text = c.text ? c.text.replace("{d}", h.d) : "";
   if (id === "preRamadan") {
     const s0 = ramStartMs(), n = s0 === null ? null : Math.round((s0 - todayMsUTC()) / DAYMS);
@@ -800,9 +808,9 @@ const dayNum = () => { const [Y, M, D] = dayKey().split("-").map(Number); return
 let dailyMode = "ayah"; const dailyOff = { ayah: 0, dua: 0, tasbeeh: 0 };
 function ayahPool() {
   const ids = seasonIds();
-  if (ids.includes("ramadan")) return CONTENT.ayahRamadan;
-  if (ids.includes("jumuah")) return CONTENT.ayahFriday;
-  return CONTENT.ayahRefs;
+  if (ids.includes("ramadan")) return CT.ayahRamadan;
+  if (ids.includes("jumuah")) return CT.ayahFriday;
+  return CT.ayahRefs;
 }
 async function loadAyah(ref) {
   const key = "pq-ayah-" + ref;
@@ -823,6 +831,7 @@ function dailyBlock(ar, en, src, what, extra) {
 }
 function renderDaily() {
   const body = $("dailyBody"), off = dailyOff[dailyMode]; body.dataset.ref = "";
+  if (!CONTENT_OK) { body.innerHTML = '<p class="muted">The content file (content.js) is missing on this site. Please upload it.</p>'; return; }
   document.querySelectorAll(".segd button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === dailyMode)));
   const fromApi = (ref, label, what) => {
     body.dataset.ref = label + ref; body.innerHTML = '<p class="muted">Loading from the Quran API…</p>';
@@ -830,10 +839,10 @@ function renderDaily() {
       .catch(() => { if (body.dataset.ref === label + ref) body.innerHTML = '<p class="muted">This could not be loaded. Check your internet and press Next.</p>'; });
   };
   if (dailyMode === "dua") {
-    const d = CONTENT.duas[(dayNum() + off) % CONTENT.duas.length];
+    const d = CT.duas[(dayNum() + off) % CT.duas.length];
     if (d.q) fromApi(d.q, "d", "Dua:"); else body.innerHTML = dailyBlock(d.ar, d.en, d.src, "Dua: " + d.src);
   } else if (dailyMode === "tasbeeh") {
-    const t = CONTENT.tasbeeh[(dayNum() + off) % CONTENT.tasbeeh.length];
+    const t = CT.tasbeeh[(dayNum() + off) % CT.tasbeeh.length];
     body.innerHTML = dailyBlock(t.ar, t.en, "Suggested count: " + t.n + ". " + t.src, "Tasbeeh: " + t.en, '<button type="button" class="small" data-use="' + t.n + '">Use in counter (' + t.n + ")</button>");
   } else {
     const pool = ayahPool(); fromApi(pool[(dayNum() + off) % pool.length], "a", "Ayah:");
@@ -895,3 +904,5 @@ $("wNext2").addEventListener("click", () => {
 $("wInstall").addEventListener("click", () => { installClick(); });
 $("wDone").addEventListener("click", wFinish);
 $("welcome").addEventListener("close", () => { try { localStorage.setItem("pq-welcome", "1"); } catch (e) {} if (!wLocAsked) { wLocAsked = true; autoLocate(); } });
+
+if (!CONTENT_OK) setStatus("content.js is missing on this site, so duas, ayat and events are off. Please upload it.", true);

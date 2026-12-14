@@ -298,3 +298,4 @@ details.fold[open]{padding-bottom:20px}
 .askcard .actions{flex-wrap:nowrap;gap:8px}
 .askcard .actions button{flex:1;width:auto;padding:0 8px;font-size:.82rem}
 @media(max-width:480px){.askcard .actions button{width:auto}}
+#welcome .wdots{margin:20px 0 0}
